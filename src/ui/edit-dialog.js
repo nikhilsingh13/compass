@@ -31,10 +31,10 @@ function fillGoalSelect(selected) {
 export function initEditDialog() {
   $('e-goal').onchange = () => {
     if ($('e-goal').value !== '__new') return;
-    const name = (prompt('Name of the new goal (medium term, e.g. "Exit EPF"):') || '').trim();
+    const name = (prompt('Name of the new goal:') || '').trim();
     if (!name) return fillGoalSelect('');
     const known = state.directions.map((d) => d.name).join(', ') || 'none yet';
-    const dname = (prompt(`Which direction is it part of? (long term, e.g. "Financial freedom")\nExisting: ${known}`) || '').trim();
+    const dname = (prompt(`Which direction is it part of?\nExisting: ${known}`) || '').trim();
     fillGoalSelect(createGoal(name, dname).id);
   };
   $('e-cancel').onclick = () => dlg.close();

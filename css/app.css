@@ -58,6 +58,9 @@ main { flex: 1; display: flex; min-height: 0; }
 .tasks li span.t { flex: 1; cursor: pointer; word-break: break-word; }
 .tasks li.overdue span.d { color: var(--danger); }
 .tasks li span.d { color: var(--muted); font-size: 12px; }
+.tasks li button.star { background: none; border: 0; padding: 0 4px; font-size: 18px; line-height: 1; color: var(--muted); cursor: pointer; }
+.tasks li button.star:hover { color: var(--accent); }
+.tasks li button.star.on { color: var(--accent); }
 .tasks input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
 .empty { color: var(--muted); font-size: 13px; }
 .cal { flex: 1; padding: 16px; min-width: 0; overflow: auto; }
@@ -163,6 +166,7 @@ dialog select { display: block; width: 100%; margin-top: 4px; }
 .card .head .name { flex: 1; font-weight: 600; font-size: 17px; }
 .goalblock { margin: 14px 0 0 14px; padding-left: 14px; border-left: 2px solid var(--line); }
 .goalblock .head .name { font-size: 15px; font-weight: 500; }
+.fold-toggle { border: 0; background: none; padding: 0 4px; color: var(--muted); font-size: 15px; cursor: pointer; }
 .icon { padding: 3px 8px; font-size: 13px; color: var(--muted); }
 .tree .dir, .tree .goal { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .tree .dir { font-weight: 600; margin: 14px 0 4px; }

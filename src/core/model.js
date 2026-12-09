@@ -19,10 +19,11 @@ function setDone(t, value) {
 export function addTask(title, due, goalId) {
   title = title.trim();
   if (!title) return;
-  state.tasks.push({ id: uid(), title, notes: '', due: due || null, goalId: goalId || null, done: false, created: new Date().toISOString() });
+  state.tasks.push({ id: uid(), title, notes: '', due: due || null, goalId: goalId || null, done: false, starred: false, created: new Date().toISOString() });
   commit();
 }
 export function markDone(t, value) { setDone(t, value); commit(); }
+export function toggleStar(t) { t.starred = !t.starred; commit(); }
 export function moveTask(t, due) { t.due = due; commit(); }
 export function updateTask(t, { title, due, notes, done, goalId }) {
   t.title = title.trim() || t.title;
@@ -32,8 +33,8 @@ export function updateTask(t, { title, due, notes, done, goalId }) {
 }
 export function deleteTask(id) { state.tasks = state.tasks.filter((t) => t.id !== id); commit(); }
 
-export function addDirection(name) { state.directions.push({ id: uid(), name }); commit(); }
-export function addGoal(directionId, name) { state.goals.push({ id: uid(), name, directionId }); commit(); }
+export function addDirection(name) { const d = { id: uid(), name }; state.directions.push(d); commit(); return d; }
+export function addGoal(directionId, name) { const g = { id: uid(), name, directionId }; state.goals.push(g); commit(); return g; }
 export function renameDirection(d, name) { d.name = name; commit(); }
 export function renameGoal(g, name) { g.name = name; commit(); }
 export function deleteDirection(d) {

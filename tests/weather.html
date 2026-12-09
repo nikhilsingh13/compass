@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8"><title>Compass weather tests</title>
+<body style="font:14px monospace;background:#111;color:#ddd;padding:1rem"><pre id="out">running…</pre><div id="host"></div>
+<script type="module">
+import { weather } from "../src/connectors/weather.js";
+const out = []; let bad = 0;
+const ok = (c, n) => { out.push((c ? 'PASS ' : 'FAIL ') + n); if (!c) bad++; };
+const host = document.getElementById('host');
+const draw = () => { host.replaceChildren(); const p = document.createElement('div'); host.append(p); weather.pane(p); return p; };
+const clickUse = (p) => [...p.querySelectorAll('button')].find((b) => b.textContent === 'Use my location').click();
+const text = () => host.textContent;
+const stub = (impl) => Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: impl } });
+
+// 1. permission denied, and the page is redrawn while the browser is still asking
+let fail;
+stub((ok_, err) => { fail = err; });
+let p = draw(); clickUse(p);
+ok(text().includes('Asking the browser'), 'shows that it is asking');
+p = draw();   // something redraws the page meanwhile
+ok(text().includes('Asking the browser'), 'the status survives a redraw');
+fail({ code: 1, message: 'User denied Geolocation' });
+ok(text().includes('blocked for this site') && text().includes('search your city'), 'denied: explains and points to city search (after a redraw)');
+
+// 2. unavailable and timeout
+stub((o, e) => e({ code: 2, message: 'x' })); clickUse(draw());
+ok(text().includes('could not work out where you are'), 'unavailable: explained');
+stub((o, e) => e({ code: 3, message: 'Timeout expired' })); clickUse(draw());
+ok(text().includes('took too long'), 'timeout: explained');
+
+// 3. no geolocation at all
+Object.defineProperty(navigator, 'geolocation', { configurable: true, value: undefined }); clickUse(draw());
+ok(text().includes('cannot share a location'), 'no geolocation support: explained');
+
+const final = out.join('\n') + '\n' + (bad ? 'SOME TESTS FAILED' : 'ALL PASSED') + '\n';
+document.getElementById('out').textContent = final; document.title = bad ? 'FAIL' : 'PASS';
+fetch('/__report?name=weather', { method: 'POST', body: final }).catch(() => {});
+</script>

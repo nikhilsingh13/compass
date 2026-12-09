@@ -1,7 +1,7 @@
 // All tasks: filter, search and page through everything.
 import { el, note, input } from '../ui/dom.js';
 import { addForm } from '../ui/widgets.js';
-import { pager, row } from '../ui/lists.js';
+import { pager, row, starFirst } from '../ui/lists.js';
 import { state } from '../core/state.js';
 import { addTask } from '../core/model.js';
 
@@ -20,7 +20,7 @@ export function render(root) {
   function fill() {
     const needle = query.toLowerCase();
     const found = state.tasks.filter((t) => matches[filter](t) && t.title.toLowerCase().includes(needle))
-      .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+      .sort((a, b) => starFirst(a, b) || (a.due || '9999').localeCompare(b.due || '9999'));
     list.replaceChildren(note(`${found.length} task(s)`), pager(found, 10, (t) => row(t, true)));
   }
   select.onchange = () => { filter = select.value; fill(); };

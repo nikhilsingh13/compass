@@ -1,7 +1,7 @@
 // The Now page: the time, the next task, and today's plan.
 import { el, button } from '../ui/dom.js';
 import { addForm } from '../ui/widgets.js';
-import { buildTree, pager, newestFirst } from '../ui/lists.js';
+import { buildTree, pager, newestFirst, starFirst, starButton } from '../ui/lists.js';
 import { openEdit } from '../ui/edit-dialog.js';
 import { state } from '../core/state.js';
 import { addTask, moveTask } from '../core/model.js';
@@ -15,7 +15,7 @@ export function render(root) {
   const today = todayStr();
   const plan = state.tasks.filter((t) => t.due && (t.due < today ? !t.done : t.due === today));
   const done = plan.filter((t) => t.done).length;
-  const open = plan.filter((t) => !t.done).sort((a, b) => a.due.localeCompare(b.due));
+  const open = plan.filter((t) => !t.done).sort((a, b) => starFirst(a, b) || a.due.localeCompare(b.due));
 
   // The island: the day at a glance
   const island = el('div', 'island'), clock = el('div', 'isl-time'), big = el('div', 'big', timeStr());
@@ -39,10 +39,10 @@ export function render(root) {
   const pool = state.tasks.filter((t) => !t.done && !t.due);
   if (pool.length) {
     card.append(el('h3', null, 'Pick from your tasks'));
-    card.append(pager(pool.slice().sort(newestFirst), 5, (t) => {
+    card.append(pager(pool.slice().sort((a, b) => starFirst(a, b) || newestFirst(a, b)), 5, (t) => {
       const li = el('li'), title = el('span', 't', t.title);
       title.onclick = () => openEdit(t.id);
-      li.append(title, button('Add to today', () => moveTask(t, today)));
+      li.append(title, starButton(t), button('Add to today', () => moveTask(t, today)));
       return li;
     }));
   }

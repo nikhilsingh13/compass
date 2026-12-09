@@ -1,10 +1,21 @@
 // Ways to show lots of tasks: one task row, a pager for long lists, and the Direction > Goal > Task tree.
 import { el, button } from './dom.js';
 import { openEdit } from './edit-dialog.js';
-import { markDone, goalById, directionById } from '../core/model.js';
+import { markDone, toggleStar, goalById, directionById } from '../core/model.js';
 import { todayStr } from '../core/dates.js';
 
-// One task as a list item: checkbox, title (click to edit) and optionally its due date.
+// Sorting: starred tasks first. Sorting is stable, so the existing order is kept inside each group.
+export const starFirst = (a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0);
+
+// The star toggle shown on a task row.
+export function starButton(t) {
+  const b = button(t.starred ? '★' : '☆', () => toggleStar(t), t.starred ? 'star on' : 'star');
+  b.setAttribute('aria-pressed', String(!!t.starred));
+  b.setAttribute('aria-label', t.starred ? 'Remove star' : 'Star this task');
+  return b;
+}
+
+// One task as a list item: checkbox, title (click to edit), a star, and optionally its due date.
 export function row(t, showDate) {
   const li = el('li'), today = todayStr();
   if (t.due && t.due < today && !t.done) li.classList.add('overdue');
@@ -13,7 +24,7 @@ export function row(t, showDate) {
   cb.onchange = () => markDone(t, cb.checked);
   const title = el('span', 't', t.title);
   title.onclick = () => openEdit(t.id);
-  li.append(cb, title);
+  li.append(cb, title, starButton(t));
   if (showDate && t.due) li.append(el('span', 'd', t.due < today ? 'overdue ' + t.due.slice(5) : t.due.slice(5)));
   return li;
 }
@@ -55,7 +66,7 @@ function foldable(cls, name, count, key, body) {
 // Direction > Goal > Task, built from a flat list of tasks. afterRow(li, task) lets the caller tweak each row.
 export function buildTree(list, afterRow, showDate) {
   const tree = el('div', 'tree'), groups = new Map();
-  list.forEach((t) => {
+  list.slice().sort(starFirst).forEach((t) => {
     const g = goalById(t.goalId), d = g && directionById(g.directionId);
     const dk = d ? d.id : '', gk = g ? g.id : '';
     if (!groups.has(dk)) groups.set(dk, { name: d ? d.name : '', goals: new Map() });

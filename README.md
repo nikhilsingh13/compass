@@ -1,6 +1,6 @@
 # Compass
 
-A calm place for tasks, focus and daily data. A static website: no server, no build step, no Node. Your data lives in a SQLite database inside your own browser and (optionally) syncs through a hidden file in your own Google Drive.
+A calm place for tasks, focus and daily data. A static website: no server, no build step, no Node. The data lives in a SQLite database inside your own browser and (optionally) syncs through a hidden file in your own Google Drive.
 
 ## Run it
 

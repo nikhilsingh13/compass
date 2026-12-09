@@ -101,6 +101,9 @@ async function run() {
   await type('#view-tasks select', 'unscheduled'); await type('#view-tasks input.search', 'loose task 1'); snap('tasks: search', '#view-tasks');
   await type('#view-tasks input.search', ''); await type('#view-tasks select', 'all');
   await type('[data-key="all-add"] input', 'From all tasks'); await submit('[data-key="all-add"]'); snap('tasks: added', '#view-tasks');
+  await type('#view-tasks input.search', 'From all tasks'); await click('#view-tasks li button.star'); snap('tasks: starred one', '#view-tasks');
+  await type('#view-tasks input.search', ''); snap('tasks: starred floats to the top', '#view-tasks');
+  { const first = $('#view-tasks li'); if (!first || !first.textContent.includes('From all tasks') || !first.textContent.includes('★')) log.push('!! starred task is not first in the list'); }
 
   // Edit dialog
   await click($('#view-tasks li .t')); snap('edit dialog open', '#edit');

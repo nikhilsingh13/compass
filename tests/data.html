@@ -86,6 +86,7 @@ async function syncPhase() {
     if (phase === 'seed') {
       ok(d.migrated === true, 'migrated old localStorage data');
       ok(d.tasks.length === 2 && d.tasks[0].title === 'Old task' && d.tasks[0].goalId === 'g1', 'tasks round-trip');
+      ok(d.tasks.every((t) => !t.starred), 'old tasks (before the star existed) read as not starred');
       ok(d.tasks[1].done === true && d.tasks[1].completedAt === '2026-12-02T10:00:00Z', 'done + completedAt');
       ok(d.directions.length === 1 && d.goals[0].directionId === 'd1', 'directions and goals');
       ok(d.days.length === 1 && d.days[0].sleep === 7.5, 'days');
@@ -93,7 +94,7 @@ async function syncPhase() {
       const s = { tasks: d.tasks.slice(), directions: d.directions, goals: d.goals, days: d.days, sessions: d.sessions };
       s.tasks[0] = { ...s.tasks[0], title: 'Renamed' };           // edit
       s.tasks = s.tasks.filter((t) => t.id !== 'a2');               // delete
-      s.tasks.push({ id: 'a3', title: 'New', notes: '', due: null, goalId: null, done: false, created: 'x' }); // add
+      s.tasks.push({ id: 'a3', title: 'New', notes: '', due: null, goalId: null, done: false, created: 'x', starred: true }); // add (starred)
       await db.commit(s);
       ok(true, 'commit edit + delete + add');
       // sync: encryption round-trip, wrong passphrase, tampering
@@ -118,6 +119,7 @@ async function syncPhase() {
       ok(r.changed === 3, 'merge applied 3 rows (got ' + r.changed + ')');
       const ti = r.data.tasks.map((x) => x.title).join(',');
       ok(ti.startsWith('Renamed,New,From phone') === false && ti.startsWith('Remote,New,From phone'), 'newer wins, older ignored, new row added, order kept (' + ti + ')');
+      ok(r.data.tasks.find((x) => x.id === 'a3').starred === true && r.data.tasks.find((x) => x.id === 'a4').starred === false, 'star kept; a sync row from an older version (no star column) reads as not starred');
       ok(r.data.tasks.some((x) => x.title === 'evil' && x.id.startsWith("x');")) && r.data.tasks.length === 4, 'hostile id is stored as plain text; tables intact');
       const bytes = await db.exportFile();
       ok(bytes.length > 1000 && String.fromCharCode(...bytes.slice(0, 15)) === 'SQLite format 3', 'export is a real SQLite file (' + bytes.length + ' bytes)');
@@ -125,6 +127,7 @@ async function syncPhase() {
       ok(!d.migrated, 'no second migration');
       const titles = d.tasks.map((t) => t.title).join(',');
       ok(titles.startsWith('Remote,New,From phone,evil'), 'edits and merged rows survive reload (' + titles + ')');
+      ok(d.tasks.find((t) => t.id === 'a3').starred === true, 'a star survives reload');
       ok(d.days.length === 1 && d.sessions.length === 1, 'days and sessions survive reload');
     }
   } catch (e) { ok(false, 'exception: ' + e.message); }

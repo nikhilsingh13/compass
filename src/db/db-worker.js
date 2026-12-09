@@ -17,6 +17,8 @@ const MIGRATIONS = [
    CREATE TABLE metrics (date TEXT NOT NULL, metric TEXT NOT NULL, source TEXT NOT NULL, value REAL NOT NULL, updated_at INTEGER NOT NULL,
      PRIMARY KEY (date, metric, source));
    CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);`,
+  // 2: a star on a task ("this one matters"). Older rows and older sync files simply read as not starred.
+  `ALTER TABLE tasks ADD COLUMN starred INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 // How each table maps between app objects and rows. key = primary key column.
@@ -24,9 +26,9 @@ const TABLES = {
   directions: { key: 'id', cols: ['id', 'name'], fromRow: (r) => ({ id: r.id, name: r.name }), toRow: (o) => [o.id, o.name] },
   goals: { key: 'id', cols: ['id', 'name', 'direction_id'], fromRow: (r) => ({ id: r.id, name: r.name, directionId: r.direction_id }), toRow: (o) => [o.id, o.name, o.directionId ?? null] },
   tasks: {
-    key: 'id', cols: ['id', 'title', 'notes', 'due', 'goal_id', 'done', 'completed_at', 'created'],
-    fromRow: (r) => ({ id: r.id, title: r.title, notes: r.notes, due: r.due, goalId: r.goal_id, done: !!r.done, completedAt: r.completed_at, created: r.created }),
-    toRow: (o) => [o.id, o.title, o.notes || '', o.due ?? null, o.goalId ?? null, o.done ? 1 : 0, o.completedAt ?? null, o.created ?? null],
+    key: 'id', cols: ['id', 'title', 'notes', 'due', 'goal_id', 'done', 'completed_at', 'created', 'starred'],
+    fromRow: (r) => ({ id: r.id, title: r.title, notes: r.notes, due: r.due, goalId: r.goal_id, done: !!r.done, completedAt: r.completed_at, created: r.created, starred: !!r.starred }),
+    toRow: (o) => [o.id, o.title, o.notes || '', o.due ?? null, o.goalId ?? null, o.done ? 1 : 0, o.completedAt ?? null, o.created ?? null, o.starred ? 1 : 0],
   },
   days: { key: 'date', cols: ['date', 'sleep', 'quality', 'mood'], fromRow: (r) => ({ date: r.date, sleep: r.sleep, quality: r.quality, mood: r.mood }), toRow: (o) => [o.date, o.sleep ?? null, o.quality ?? null, o.mood ?? null] },
   sessions: { key: 'at', cols: ['at', 'date', 'minutes', 'task'], fromRow: (r) => ({ at: r.at, date: r.date, minutes: r.minutes, task: r.task }), toRow: (o) => [o.at, o.date, o.minutes, o.task ?? null] },

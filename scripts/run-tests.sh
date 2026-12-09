@@ -8,6 +8,9 @@ OUT="${COMPASS_TEST_OUT:-/tmp/compass-test-out}"; fail=0
 echo "== data layer, sync and encryption (tests/data.html)"
 bash scripts/browser-test.sh 'tests/data.html#all' 120 data >/dev/null || fail=1
 tail -1 "$OUT/data.txt" 2>/dev/null; grep -q "ALL PASSED" "$OUT/data.txt" 2>/dev/null || fail=1
+echo "== weather location messages (tests/weather.html)"
+bash scripts/browser-test.sh tests/weather.html 30 weather >/dev/null || fail=1
+tail -1 "$OUT/weather.txt" 2>/dev/null; grep -q "ALL PASSED" "$OUT/weather.txt" 2>/dev/null || fail=1
 echo "== every page and button (tests/smoke.html)"
 label="${2:-smoke}"
 bash scripts/browser-test.sh "tests/smoke.html#$label" 120 "$label" >/dev/null || fail=1

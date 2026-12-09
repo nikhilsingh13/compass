@@ -33,7 +33,7 @@ async function importBackup(file) {
   state.tasks.push(...fresh.map((t) => ({
     id: String(t.id), goalId: t.goalId ? String(t.goalId) : null, title: t.title, notes: String(t.notes || ''),
     due: DATE.test(t.due) ? t.due : null, done: !!t.done, completedAt: t.done && t.completedAt ? String(t.completedAt) : null,
-    created: t.created || new Date().toISOString(),
+    starred: !!t.starred, created: typeof t.created === 'string' && t.created ? t.created : new Date().toISOString(),
   })));
   commit();
 }

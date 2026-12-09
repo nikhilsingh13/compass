@@ -9,6 +9,7 @@ import { refresh } from '../core/router.js';
 const KEY = 'compass.weather';
 let wx = readJSON(KEY, null), busy = false, errAt = 0, err = '';
 const listeners = [];
+let lastMsg = '', msgEl = null;   // the last status line of the pane; kept here so a redraw of the page cannot wipe it
 export const onWeatherChange = (fn) => listeners.push(fn);
 
 export const weatherReady = () => settings.weather.enabled && settings.weather.lat != null;
@@ -55,8 +56,20 @@ export async function fetchWeather(force) {
   finally { busy = false; listeners.forEach((fn) => fn()); }
 }
 
+// Turn the browser's location error into something you can act on.
+function locationProblem(e) {
+  const how = {
+    1: 'Location is blocked for this site. Allow it in the browser or phone settings (on iPhone: Settings, Privacy & Security, Location Services, then your browser).',
+    2: 'The device could not work out where you are. Check Location Services is on and you have a signal.',
+    3: 'Getting the location took too long.',
+  }[e && e.code] || 'The browser could not share a location.';
+  return `${how} You can always search your city below instead.${e && e.message ? ` (Browser said: ${e.message})` : ''}`;
+}
+
 function pane(p) {
-  const w = settings.weather, msg = note('');
+  const w = settings.weather, msg = note(lastMsg);
+  msgEl = msg;
+  const say = (t) => { lastMsg = t; if (msgEl) msgEl.textContent = t; };   // writes to the pane that is on screen now
   const choose = (lat, lon, place) => { w.lat = lat; w.lon = lon; w.place = place; saveSettings(); fetchWeather(true); refresh(); };
   p.append(checkRow('Turn on weather (sends a rounded location, about 10 km, and your IP address to open-meteo.com)', w.enabled,
     (v) => { w.enabled = v; saveSettings(); refresh(); if (v) fetchWeather(true); }));
@@ -64,26 +77,26 @@ function pane(p) {
 
   const controls = el('div', 'controls');
   controls.append(button('Use my location', () => {
-    if (!navigator.geolocation) { msg.textContent = 'This browser cannot share a location.'; return; }
-    msg.textContent = 'Asking the browser for your location…';
+    if (!navigator.geolocation) { say('This browser cannot share a location. Search your city below instead.'); return; }
+    say('Asking the browser for your location… (allow it when asked)');
     navigator.geolocation.getCurrentPosition(
-      (pos) => choose(Math.round(pos.coords.latitude * 10) / 10, Math.round(pos.coords.longitude * 10) / 10, 'Current location'),
-      (e) => { msg.textContent = 'Could not get a location: ' + e.message; }, { timeout: 10000 });
+      (pos) => { say(''); choose(Math.round(pos.coords.latitude * 10) / 10, Math.round(pos.coords.longitude * 10) / 10, 'Current location'); },
+      (e) => say(locationProblem(e)), { timeout: 20000, maximumAge: 10 * 60 * 1000 });
   }));
   p.append(controls);
 
   const results = el('div', 'presets');
   const search = addForm('wx-city', 'Or search a city, press Enter', async (name) => {
-    msg.textContent = 'Searching…';
+    say('Searching…');
     try {
       const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?' + new URLSearchParams({ name, count: '5', language: 'en', format: 'json' }));
       const j = await r.json();
       results.replaceChildren();
-      if (!j.results || !j.results.length) { msg.textContent = 'No city found.'; return; }
-      msg.textContent = 'Pick one:';
+      if (!j.results || !j.results.length) { say('No city found.'); return; }
+      say('Pick one:');
       j.results.forEach((x) => results.append(button([x.name, x.admin1, x.country].filter(Boolean).join(', '),
         () => choose(Math.round(x.latitude * 100) / 100, Math.round(x.longitude * 100) / 100, x.name))));
-    } catch (e) { msg.textContent = 'Search failed: ' + e.message; }
+    } catch (e) { say('Search failed: ' + e.message); }
   });
   p.append(search, msg, results);
 
