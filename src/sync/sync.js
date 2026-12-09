@@ -1,0 +1,123 @@
+// The sync itself: "Sign in with Google", then it just syncs. This file decides WHEN and WHAT; the other files in
+// this folder do the how (google-auth: sign-in, drive: files, crypto: format and encryption, keystore: remembered key).
+//
+// States: off, needs-signin, syncing, ok, needs-passphrase, error.
+// Events on window: `compass-sync-state` (state changed), `compass-synced` ({detail: fresh data} when another
+// device's changes arrived). It listens for `compass-saved` (from the database) to sync after you edit.
+import { db } from '../db/db.js';
+import { requestToken, revokeToken, hasLiveToken } from './google-auth.js';
+import { findFile, download, upload } from './drive.js';
+import { ITER, hex, unhex, deriveKey, seal, sealPlain, readFile } from './crypto.js';
+import { memKeys, idbPut, idbClear, findKey } from './keystore.js';
+
+const LS = { on: 'compass.sync.on', e2e: 'compass.sync.e2e', keyinfo: 'compass.sync.keyinfo', last: 'compass.lastsync' };
+const ls = (k) => localStorage.getItem(k);
+let state = 'off', detail = '', running = false, again = false, timer = null, wantPlain = false;
+
+export const getState = () => state;
+export const getMessage = () => detail;
+export const lastSync = () => ls(LS.last);
+export const isE2E = () => ls(LS.e2e) === '1';
+export const isOn = () => ls(LS.on) === '1';
+
+function setState(s, d) {
+  state = s; detail = d || '';
+  window.dispatchEvent(new CustomEvent('compass-sync-state', { detail: { state, message: detail } }));
+}
+const saveKeyInfo = (ki) => localStorage.setItem(LS.keyinfo, JSON.stringify(ki));
+
+// One round: read Drive, merge into the local database, write the combined result back.
+export async function syncNow() {
+  if (!isOn()) return;
+  if (!hasLiveToken()) { setState('needs-signin'); return; }
+  if (running) { again = true; return; }
+  running = true; setState('syncing');
+  try {
+    const file = await findFile();
+    let fresh = null;
+    if (file) {
+      const r = await readFile(await download(file.id), null);
+      if (r.needPass) { localStorage.setItem(LS.e2e, '1'); setState('needs-passphrase'); return; }
+      if (r.keyinfo) { localStorage.setItem(LS.e2e, '1'); saveKeyInfo(r.keyinfo); }
+      const res = await db.merge(r.obj.tables);
+      if (res.changed) fresh = res.data;
+    }
+    const payload = { v: 1, at: new Date().toISOString(), tables: await db.dump() };
+    let blob;
+    if (isE2E() && !wantPlain) {
+      const ki = JSON.parse(ls(LS.keyinfo) || 'null'), id = ki && ki.salt + ':' + ki.iter, key = id && await findKey(id);
+      if (!key) { setState('needs-passphrase'); return; }
+      memKeys.set(id, key);
+      blob = await seal(payload, key, unhex(ki.salt), ki.iter);
+    } else blob = await sealPlain(payload);
+    await upload(file && file.id, blob);
+    localStorage.setItem(LS.last, new Date().toISOString());
+    if (fresh) window.dispatchEvent(new CustomEvent('compass-synced', { detail: fresh }));
+    setState('ok');
+  } catch (e) {
+    if (e.signin) setState('needs-signin'); else setState('error', e.message);
+  } finally { running = false; if (again) { again = false; schedule(1500); } }
+}
+function schedule(ms) { clearTimeout(timer); timer = setTimeout(syncNow, ms); }
+
+// ---------- what the user can do ----------
+export async function signIn() {
+  try { await requestToken(''); }
+  catch (e) {
+    const msg = 'Sign-in was cancelled or blocked (' + e.message + ').';
+    setState(isOn() ? 'needs-signin' : 'off', msg);
+    throw new Error(msg);
+  }
+  localStorage.setItem(LS.on, '1');
+  await syncNow();
+}
+export async function signOut() {
+  revokeToken(); memKeys.clear(); await idbClear();
+  Object.values(LS).forEach((k) => localStorage.removeItem(k));
+  setState('off');
+}
+export async function enableE2E(pass, confirm) {
+  if (!pass || pass.length < 12) throw new Error('Use a passphrase of at least 12 characters.');
+  if (pass !== confirm) throw new Error('The two passphrases do not match.');
+  const salt = crypto.getRandomValues(new Uint8Array(16)), key = await deriveKey(pass, salt, ITER), id = hex(salt) + ':' + ITER;
+  memKeys.set(id, key); await idbPut(id, key);
+  saveKeyInfo({ salt: hex(salt), iter: ITER }); localStorage.setItem(LS.e2e, '1');
+  await syncNow();
+}
+// On a second device: type the passphrase once to open the encrypted Drive copy.
+export async function unlock(pass) {
+  if (!hasLiveToken()) throw new Error('Sign in again first.');
+  const file = await findFile();
+  if (!file) throw new Error('No Drive copy found.');
+  const r = await readFile(await download(file.id), pass);            // throws on a wrong passphrase
+  if (r.keyinfo) saveKeyInfo(r.keyinfo);
+  localStorage.setItem(LS.e2e, '1');
+  await syncNow();
+}
+// Read the encrypted copy with the key we still have, upload it plain, and only then forget the key.
+export async function disableE2E() {
+  wantPlain = true;
+  try { await syncNow(); } finally { wantPlain = false; }
+  if (state === 'ok') { localStorage.removeItem(LS.e2e); localStorage.removeItem(LS.keyinfo); memKeys.clear(); await idbClear(); }
+  else throw new Error(detail || 'Could not turn encryption off. Nothing was changed.');
+}
+
+// Call once at start. If you were signed in before, try to get a token silently.
+export function initSync() {
+  if (!isOn()) return;
+  setState('needs-signin');
+  requestToken('none').then(() => syncNow()).catch(() => setState('needs-signin'));   // silent; falls back to the header chip
+  window.addEventListener('compass-saved', () => { if (hasLiveToken()) schedule(4000); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && hasLiveToken()) schedule(500); });
+  setInterval(() => {
+    if (document.hidden) return;
+    if (hasLiveToken()) syncNow(); else if (state !== 'needs-signin' && isOn()) setState('needs-signin');
+  }, 5 * 60 * 1000);
+}
+
+// For the tests only.
+export const _test = {
+  async seal(obj, pass) { const salt = crypto.getRandomValues(new Uint8Array(16)); return seal(obj, await deriveKey(pass, salt, ITER), salt, ITER); },
+  sealPlain,
+  open: async (bytes, pass) => { const r = await readFile(bytes, pass); if (r.needPass) throw new Error('needs passphrase'); return r.obj; },
+};

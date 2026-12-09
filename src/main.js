@@ -1,0 +1,69 @@
+// Compass starts here. This file only wires the pieces together; each piece lives in its own file.
+//
+//   db/          the SQLite database (in a worker) .......... db.js, db-worker.js
+//   sync/        Google sign-in and Drive sync ............. sync.js (+ google-auth, drive, crypto, keystore)
+//   core/        data in memory and what you can do to it ... state.js, model.js, router.js, dates.js, settings.js
+//   ui/          drawing helpers used by many pages ......... dom.js, widgets.js, lists.js, edit-dialog.js
+//   features/    parts of the screen outside the pages ...... calendar/, focus/, rail.js, panels.js, header bits
+//   connectors/  data sources (manual, weather, Google...) ... index.js lists them
+//   pages/       one file per page ......................... now, daily, directions, tasks, focus, settings
+import { db } from './db/db.js';
+import { setData, onChange, notify } from './core/state.js';
+import { registerPages, startRouter, refresh as refreshPage } from './core/router.js';
+import { showBanner } from './ui/dom.js';
+import { initEditDialog } from './ui/edit-dialog.js';
+import { initSync } from './sync/sync.js';
+
+import { initAppearance } from './features/appearance.js';
+import { initCapture } from './features/capture.js';
+import { initBackup } from './features/backup.js';
+import { initPanels, applyPanels } from './features/panels.js';
+import { initNavMenu } from './features/nav-menu.js';
+import { initSyncChip } from './features/sync-chip.js';
+import { initRail, refreshRail } from './features/rail.js';
+import { initCalendar, refreshCalendar } from './features/calendar/calendar.js';
+import { initDayPopover, suspendPopover } from './features/calendar/day-popover.js';
+import { initTimer, refreshTimer } from './features/focus/timer.js';
+import { initMusic } from './features/focus/music.js';
+
+import * as now from './pages/now.js';
+import * as daily from './pages/daily.js';
+import * as directions from './pages/directions.js';
+import * as tasks from './pages/tasks.js';
+import * as focus from './pages/focus.js';
+import * as settings from './pages/settings.js';
+
+// 1. Open the database and load your data.
+const boot = await db.open();
+if (boot.mode !== 'sqlite') {
+  showBanner(/access handle|locked|NoModificationAllowed/i.test(boot.problem || '')
+    ? 'Compass is open in another tab. Close the other tab and reload. Changes made in this tab will NOT reach your main data.'
+    : 'This browser cannot use the database (' + (boot.problem || 'unknown') + '). Compass is using simple browser storage instead.');
+}
+window.addEventListener('compass-save-error', (e) => showBanner('Could not save: ' + e.detail + '. Use Export to keep a copy.'));
+setData(boot);
+
+// 2. Redraw everything whenever the data changes.
+function render() {
+  const reopenPopover = suspendPopover();
+  refreshTimer();
+  refreshPage();
+  refreshRail();
+  refreshCalendar();
+  reopenPopover();
+}
+onChange(render);
+window.addEventListener('compass-synced', (e) => { setData(e.detail); notify(); });   // another device's changes arrived
+
+// 3. Switch the pieces on. (The order of the two Escape-key handlers matters: day-popover first, then nav-menu.)
+registerPages({ calendar: {}, today: now, daily, directions, tasks, focus, settings });
+initAppearance(); initCapture(); initBackup(); initPanels(); initEditDialog();
+initTimer(); initMusic(); now.initNowClock();
+initDayPopover(); initCalendar(); initNavMenu(); initSyncChip(); settings.initSettings(); initRail();
+render();
+startRouter();
+applyPanels();
+initSync();
+
+
+

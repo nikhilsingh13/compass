@@ -1,0 +1,132 @@
+// Compass database worker: SQLite (WASM) stored in the browser's private file system (OPFS).
+// Runs off the main thread so the page never freezes. Talks to db.js by messages.
+import sqlite3InitModule from '../../vendor/sqlite/index.mjs';
+
+const FILE = '/compass.sqlite3';
+let db, pool;
+
+// Numbered migrations. Never edit an old one; add a new one at the end.
+const MIGRATIONS = [
+  `CREATE TABLE directions (id TEXT PRIMARY KEY, name TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0);
+   CREATE TABLE goals (id TEXT PRIMARY KEY, name TEXT NOT NULL, direction_id TEXT, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0);
+   CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', due TEXT, goal_id TEXT,
+     done INTEGER NOT NULL DEFAULT 0, completed_at TEXT, created TEXT, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0);
+   CREATE INDEX tasks_due ON tasks(due);
+   CREATE TABLE days (date TEXT PRIMARY KEY, sleep REAL, quality INTEGER, mood INTEGER, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0);
+   CREATE TABLE sessions (at TEXT PRIMARY KEY, date TEXT NOT NULL, minutes INTEGER NOT NULL, task TEXT, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0);
+   CREATE TABLE metrics (date TEXT NOT NULL, metric TEXT NOT NULL, source TEXT NOT NULL, value REAL NOT NULL, updated_at INTEGER NOT NULL,
+     PRIMARY KEY (date, metric, source));
+   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);`,
+];
+
+// How each table maps between app objects and rows. key = primary key column.
+const TABLES = {
+  directions: { key: 'id', cols: ['id', 'name'], fromRow: (r) => ({ id: r.id, name: r.name }), toRow: (o) => [o.id, o.name] },
+  goals: { key: 'id', cols: ['id', 'name', 'direction_id'], fromRow: (r) => ({ id: r.id, name: r.name, directionId: r.direction_id }), toRow: (o) => [o.id, o.name, o.directionId ?? null] },
+  tasks: {
+    key: 'id', cols: ['id', 'title', 'notes', 'due', 'goal_id', 'done', 'completed_at', 'created'],
+    fromRow: (r) => ({ id: r.id, title: r.title, notes: r.notes, due: r.due, goalId: r.goal_id, done: !!r.done, completedAt: r.completed_at, created: r.created }),
+    toRow: (o) => [o.id, o.title, o.notes || '', o.due ?? null, o.goalId ?? null, o.done ? 1 : 0, o.completedAt ?? null, o.created ?? null],
+  },
+  days: { key: 'date', cols: ['date', 'sleep', 'quality', 'mood'], fromRow: (r) => ({ date: r.date, sleep: r.sleep, quality: r.quality, mood: r.mood }), toRow: (o) => [o.date, o.sleep ?? null, o.quality ?? null, o.mood ?? null] },
+  sessions: { key: 'at', cols: ['at', 'date', 'minutes', 'task'], fromRow: (r) => ({ at: r.at, date: r.date, minutes: r.minutes, task: r.task }), toRow: (o) => [o.at, o.date, o.minutes, o.task ?? null] },
+};
+
+async function open() {
+  const sqlite3 = await sqlite3InitModule();
+  // The "sahpool" storage works on any static host (no special headers). One tab at a time.
+  pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'compass-pool', directory: '/compass' });
+  db = new pool.OpfsSAHPoolDb(FILE);
+  db.exec('PRAGMA foreign_keys = ON');
+  let v = db.selectValue('PRAGMA user_version');
+  while (v < MIGRATIONS.length) {
+    db.exec('BEGIN');
+    try { db.exec(MIGRATIONS[v]); db.exec(`PRAGMA user_version = ${v + 1}`); db.exec('COMMIT'); }
+    catch (e) { db.exec('ROLLBACK'); throw e; }
+    v++;
+  }
+  return { version: v, sqlite: sqlite3.version.libVersion };
+}
+
+function loadAll() {
+  const out = {};
+  for (const [name, t] of Object.entries(TABLES)) {
+    out[name] = db.selectObjects(`SELECT * FROM ${name} WHERE deleted = 0 ORDER BY rowid`).map(t.fromRow);
+  }
+  out.meta = Object.fromEntries(db.selectArrays('SELECT key, value FROM meta'));
+  return out;
+}
+
+// changes: { tableName: { put: [objects], del: [keys] } }. Deleting keeps a tombstone (needed later for sync).
+function commit(changes, meta) {
+  const now = Date.now();
+  db.exec('BEGIN');
+  try {
+    for (const [name, c] of Object.entries(changes || {})) {
+      const t = TABLES[name];
+      if (!t) throw new Error('unknown table ' + name);
+      const cols = [...t.cols, 'updated_at', 'deleted'];
+      const upd = t.cols.filter((x) => x !== t.key).map((x) => `${x}=excluded.${x}`).concat('updated_at=excluded.updated_at', 'deleted=0').join(',');
+      const put = db.prepare(`INSERT INTO ${name} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')}) ON CONFLICT(${t.key}) DO UPDATE SET ${upd}`);
+      try { for (const o of c.put || []) put.bind([...t.toRow(o), now, 0]).stepReset(); } finally { put.finalize(); }
+      const del = db.prepare(`UPDATE ${name} SET deleted=1, updated_at=? WHERE ${t.key}=?`);
+      try { for (const k of c.del || []) del.bind([now, k]).stepReset(); } finally { del.finalize(); }
+    }
+    for (const [k, v] of Object.entries(meta || {})) db.exec({ sql: 'INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', bind: [k, String(v)] });
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
+// ---- sync support: every row, including tombstones, so another device can merge ----
+const SYNC_TABLES = ['directions', 'goals', 'tasks', 'days', 'sessions', 'metrics'];
+function dump() { return Object.fromEntries(SYNC_TABLES.map((t) => [t, db.selectObjects(`SELECT * FROM ${t}`)])); }
+// Newer row wins (by updated_at). Column and table names come from our own schema, never from the incoming data.
+function merge(remote) {
+  if (!remote || typeof remote !== 'object') throw new Error('bad sync data');
+  let changed = 0;
+  db.exec('BEGIN');
+  try {
+    for (const t of SYNC_TABLES) {
+      const rows = remote[t];
+      if (!Array.isArray(rows)) continue;
+      const info = db.selectObjects(`PRAGMA table_info(${t})`);
+      const cols = info.map((c) => c.name), pks = info.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk).map((c) => c.name);
+      const sel = db.prepare(`SELECT updated_at FROM ${t} WHERE ${pks.map((k) => k + '=?').join(' AND ')}`);
+      const setList = cols.filter((c) => !pks.includes(c)).map((c) => `${c}=excluded.${c}`).join(',');
+      const ins = db.prepare(`INSERT INTO ${t} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')}) ON CONFLICT(${pks.join(',')}) DO UPDATE SET ${setList}`);
+      const dflt = (c) => { const d = c.dflt_value; return d === null ? null : /^'.*'$/.test(d) ? d.slice(1, -1) : Number(d); };
+      try {
+        for (const r of rows) {
+          if (!r || typeof r !== 'object' || !Number.isFinite(r.updated_at)) continue;
+          const vals = info.map((c) => (typeof r[c.name] === 'string' || typeof r[c.name] === 'number' ? r[c.name] : (c.notnull ? dflt(c) : null)));
+          const key = pks.map((k) => r[k]);
+          if (key.some((k) => k === undefined || k === null)) continue;
+          sel.bind(key);
+          const local = sel.step() ? sel.get(0) : null;
+          sel.reset();
+          if (local === null || r.updated_at > local) { ins.bind(vals).stepReset(); changed++; }
+        }
+      } finally { sel.finalize(); ins.finalize(); }
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  return { changed, data: loadAll() };
+}
+
+const ops = {
+  dump() { return dump(); },
+  merge(remote) { return merge(remote); },
+  async init() { const info = await open(); return { info, data: loadAll() }; },
+  commit({ changes, meta }) { commit(changes, meta); return true; },
+  async export() { return await pool.exportFile(FILE); },
+};
+
+self.onmessage = async (e) => {
+  const { id, op, payload } = e.data;
+  try {
+    const result = await ops[op](payload);
+    self.postMessage({ id, ok: true, result }, result instanceof Uint8Array ? [result.buffer] : []);
+  } catch (err) {
+    self.postMessage({ id, ok: false, error: String(err && err.message || err), name: err && err.name });
+  }
+};

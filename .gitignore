@@ -1,0 +1,65 @@
+# ---- Personal data: never commit ----
+# Compass backups, wherever the browser saved them
+compass-backup-*.json
+*.backup.json
+# Health exports (Garmin's export arrives as a .zip with FIT/JSON/CSV inside)
+*.zip
+*.fit
+*.gpx
+*.tcx
+*.csv
+garmin-export/
+exports/
+# Convention: anything private goes in one of these folders
+private/
+data/
+# Local databases
+*.sqlite
+*.sqlite3
+*.db
+
+# ---- Secrets and keys ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+client_secret*
+google-credentials*.json
+google-services.json
+*.json
+# ...except the app's own config files (these hold no personal data)
+!manifest.json
+!package.json
+!package-lock.json
+!capacitor.config.json
+!tsconfig.json
+
+# ---- Claude Code local state ----
+.claude/settings.local.json
+.claude/projects/
+
+# ---- Tooling, editors, build output ----
+node_modules/
+dist/
+build/
+.vscode/
+.idea/
+*.log
+*.swp
+.DS_Store
+Thumbs.db
+tmp/
+scratch/
+
+# ---- Android / Capacitor (generated later) ----
+android/app/build/
+android/.gradle/
+android/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks

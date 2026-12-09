@@ -1,0 +1,23 @@
+// The small "Synced / Syncing… / Sign in to sync" chip in the header.
+import { $ } from '../ui/dom.js';
+import { getState, getMessage, lastSync, signIn } from '../sync/sync.js';
+import { openSettings } from '../pages/settings.js';
+
+const COLOUR = { ok: 'ok', error: 'err', syncing: '' };     // anything else (needs sign-in, passphrase) is amber
+const TEXT = { ok: 'Synced', syncing: 'Syncing…', 'needs-signin': 'Sign in to sync', 'needs-passphrase': 'Passphrase needed', error: 'Sync problem' };
+
+function draw() {
+  const chip = $('sync-chip'), st = getState();
+  chip.hidden = st === 'off';
+  chip.className = 'chip ' + (COLOUR[st] ?? 'warn');
+  chip.textContent = TEXT[st] || '';
+  chip.title = getMessage() || (lastSync() ? 'Last synced ' + new Date(lastSync()).toLocaleString() : '');
+}
+
+export function initSyncChip() {
+  $('sync-chip').onclick = () => {
+    if (getState() === 'needs-signin') signIn().catch(() => {});
+    else openSettings('google');
+  };
+  window.addEventListener('compass-sync-state', draw);
+}

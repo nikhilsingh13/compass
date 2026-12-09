@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://accounts.google.com; img-src 'self' data:; font-src 'self' data:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Compass</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brandwrap">
+      <button id="brand" aria-haspopup="true" aria-expanded="false">Compass ▾</button>
+      <nav id="menu" hidden>
+        <button data-go="calendar">Calendar</button>
+        <button data-go="today">Now</button>
+        <button data-go="daily">Daily data</button>
+        <button data-go="directions">Directions &amp; goals</button>
+        <button data-go="tasks">All tasks</button>
+        <button data-go="settings">Settings</button>
+      </nav>
+    </div>
+    <button id="btn-exit" hidden title="Back to Now (Esc)">← Now</button>
+    <form id="capture" autocomplete="off">
+      <input id="capture-input" type="text" placeholder="What's on your mind? Press Enter to save" aria-label="Capture a task" autofocus>
+    </form>
+    <div class="actions">
+      <button id="btn-theme" title="Dark / light" aria-label="Toggle dark mode">◐</button>
+      <button id="btn-full" title="Full screen" aria-label="Toggle full screen">⛶</button>
+      <button id="sync-chip" class="chip" hidden></button>
+      <button id="btn-export" title="Download a backup">Export</button>
+      <button id="btn-import" title="Load a backup">Import</button>
+      <input id="file-import" type="file" accept="application/json" hidden>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+  <main>
+    <aside class="side" id="side-left">
+      <button class="collapse" data-panel="left" data-open="0" title="Hide this panel" aria-label="Hide left panel">&#x2039;</button>
+      <div class="strip"><button type="button" data-panel="left" data-open="1" title="Focus" aria-label="Open the Focus panel">&#x23F1;<small id="strip-time"></small></button></div>
+      <section id="pomo">
+        <h2 id="pomo-mode">Focus</h2>
+        <div id="pomo-time" aria-live="off">25:00</div>
+        <select id="pomo-task" aria-label="Task to focus on"></select>
+        <div class="pomo-btns">
+          <button id="pomo-start" class="primary">Start</button>
+          <button id="pomo-reset">Reset</button>
+          <button id="pomo-skip" title="Switch between focus and break">Skip</button>
+        </div>
+        <div class="music">
+          <select id="music" aria-label="Focus music">
+            <option value="off">Music: off</option>
+            <option value="brown">Brown noise (deep, steady)</option>
+            <option value="pink">Pink noise (softer, airy)</option>
+            <option value="rain">Rain (steady rainfall)</option>
+            </select>
+          <input id="vol" type="range" min="0" max="1" step="0.05" value="0.5" aria-label="Volume">
+          <label class="check"><input id="music-focus" type="checkbox" checked> only while focusing</label>
+        </div>
+        <p id="pomo-stats" class="muted"></p>
+      </section>
+    </aside>
+    <section class="cal view" id="view-calendar"><div id="calendar"></div></section>
+    <section class="page view" id="view-today" hidden></section>
+    <section class="page view" id="view-daily" hidden></section>
+    <section class="page view" id="view-directions" hidden></section>
+    <section class="page view" id="view-tasks" hidden></section>
+    <section class="page view" id="view-focus" hidden></section>
+    <section class="page view" id="view-settings" hidden></section>
+    <aside class="rail" id="side-right" aria-label="Conditions"></aside>
+  </main>
+
+  <dialog id="edit">
+    <form method="dialog" id="edit-form">
+      <h3>Task</h3>
+      <label>Title <input id="e-title" required></label>
+      <label>Due date <input id="e-due" type="date"> <button type="button" id="e-today">Set to today</button></label>
+      <label>Goal <select id="e-goal"></select></label>
+      <label>Notes <textarea id="e-notes" rows="3"></textarea></label>
+      <label class="row"><input id="e-done" type="checkbox"> Done</label>
+      <div class="buttons">
+        <button type="button" id="e-delete" class="danger">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" id="e-cancel">Cancel</button>
+        <button type="submit" id="e-save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="pop" hidden></div>
+
+  <script src="vendor/fullcalendar.min.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

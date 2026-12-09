@@ -1,0 +1,169 @@
+<!doctype html>
+<meta charset="utf-8"><title>Compass smoke test</title>
+<body style="font:13px monospace;background:#111;color:#ddd;padding:1rem">
+<h3>Compass smoke test</h3>
+<p>Fresh browser profile only. Opens the real app in a frame, clicks through every page and records what each one shows, plus any error. Compare two runs (before and after a change) to see exactly what changed.</p>
+<pre id="out">running…</pre>
+<iframe id="app" style="width:1400px;height:900px;border:1px solid #444"></iframe>
+<script>
+// Test data: relative to today so the pages look the same on any day.
+const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const stamp = (n) => new Date(2026, 0, 1, 10, n).toISOString();
+const tasks = [];
+const add = (title, extra = {}) => tasks.push({ id: 't' + tasks.length, title, notes: '', due: null, goalId: null, done: false, created: stamp(tasks.length), ...extra });
+for (let i = 1; i <= 14; i++) add('Loose task ' + i);
+add('Run 5k', { due: day(0), goalId: 'g1' }); add('Pay rent', { due: day(0), goalId: 'g3', done: true, completedAt: stamp(0) }); add('Call mum', { due: day(0) });
+add('Late report', { due: day(-2), goalId: 'g2' }); add('Late tax form', { due: day(-5), goalId: 'g3' });
+add('Plan trip', { due: day(3), goalId: 'g2' }); add('Dentist', { due: day(1) }); add('Old done thing', { done: true, completedAt: stamp(1), goalId: 'g1' });
+localStorage.setItem('compass.v1', JSON.stringify(tasks));
+localStorage.setItem('compass.tree.v1', JSON.stringify({
+  directions: [{ id: 'd1', name: 'Health' }, { id: 'd2', name: 'Money' }],
+  goals: [{ id: 'g1', name: 'Run a 10k', directionId: 'd1' }, { id: 'g2', name: 'Save for trip', directionId: 'd2' }, { id: 'g3', name: 'Clear debts', directionId: 'd2' }, { id: 'g4', name: 'Orphan goal', directionId: null }] }));
+localStorage.setItem('compass.days', JSON.stringify({ [day(-1)]: { sleep: 6.5, quality: 3, mood: 4 } }));
+localStorage.setItem('compass.sessions', JSON.stringify([{ date: day(0), minutes: 25, task: 't14', at: stamp(30) }, { date: day(-1), minutes: 25, task: null, at: stamp(40) }]));
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const frame = document.getElementById('app');
+const log = [], errors = [];
+let W, D;
+const $ = (s, root) => (root || D).querySelector(s);
+const $$ = (s, root) => [...(root || D).querySelectorAll(s)];
+const norm = (s) => s.replace(/\s+/g, ' ').trim().replace(/\b\d\d:\d\d\b/g, 'HH:MM');
+// What a region shows: its text plus the state of its inputs.
+function shape(sel) {
+  const r = $(sel); if (!r) return '(missing ' + sel + ')';
+  const inputs = $$('input,select,textarea', r).map((i) => (i.type === 'checkbox' ? (i.checked ? '[x]' : '[ ]') : i.type === 'file' ? '' : i.tagName === 'SELECT' ? '«' + (i.selectedOptions[0] && i.selectedOptions[0].text) + '»' : '«' + i.value + '»')).join(' ');
+  return norm(r.innerText) + ' | ' + inputs + ' | classes:' + $$('[class]', r).filter((e) => /folded|collapsed|on|empty|overdue|ok|err|warn/.test(e.className)).length;
+}
+const snap = (label, ...sels) => log.push(`## ${label}\n` + sels.map((s) => `${s}: ${shape(s)}`).join('\n'));
+const view = () => ['calendar', 'today', 'daily', 'directions', 'tasks', 'focus', 'settings'].find((v) => !$('#view-' + v).hidden);
+const settle = (ms = 120) => wait(ms);
+async function go(name) { W.location.hash = name; await settle(); }
+async function click(sel, root) { const e = typeof sel === 'string' ? $(sel, root) : sel; if (!e) { log.push('!! missing ' + sel); return; } e.click(); await settle(); }
+async function type(sel, value) { const e = $(sel); e.value = value; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); await settle(); }
+async function submit(sel) { const f = $(sel); f.requestSubmit(); await settle(); }
+const byText = (sel, text, root) => $$(sel, root).find((e) => e.textContent.trim().startsWith(text));
+const key = (k) => D.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+const sides = ['#side-left', '#side-right'];
+const body = () => ['#banner', '.top', ...sides, '#view-' + view()];
+
+async function run() {
+  frame.src = '../index.html#today';
+  await new Promise((r) => { frame.onload = r; });
+  W = frame.contentWindow; D = frame.contentDocument;
+  W.addEventListener('error', (e) => errors.push('error: ' + e.message));
+  W.addEventListener('unhandledrejection', (e) => errors.push('rejection: ' + (e.reason && e.reason.message || e.reason)));
+  const ce = W.console.error; W.console.error = (...a) => { errors.push('console.error: ' + a.join(' ')); ce.apply(W.console, a); };
+  W.confirm = () => true; W.alert = (m) => errors.push('alert: ' + m);
+  let promptAnswers = []; W.prompt = () => promptAnswers.shift() || '';
+  for (let i = 0; i < 100 && !($('.fc-daygrid-day') && $('#pomo-task option')); i++) await wait(100);
+  await settle(300);
+
+  snap('start (now page)', ...body());
+  await click('#brand'); snap('menu open', '#menu'); await click('#brand');
+
+  // Now page
+  await click(byText('#view-today button', 'Add to today')); snap('now: added one from pool', '#view-today');
+  await click(byText('#view-today .pager button', 'Next')); snap('now: pool page 2', '#view-today');
+  await type('[data-key="today-add"] input', 'Typed on Now'); await submit('[data-key="today-add"]'); snap('now: typed task added', '#view-today');
+  await click(byText('#view-today .dir, #view-today .goal', ''), null); // fold first heading
+  snap('now: first heading folded', '#view-today');
+  await click('#view-today .primary'); snap('now: focus on next', '#side-left', '#view-today'); await click('#pomo-start'); // pause again
+  snap('after pause', '#side-left');
+
+  // Capture bar
+  await type('#capture-input', 'From capture bar'); await submit('#capture'); snap('capture added', '#view-today');
+
+  // Panels
+  await click('#side-left .collapse'); snap('left collapsed', '#side-left');
+  await click('#side-left .strip button'); snap('left reopened', '#side-left');
+  await click('#side-right .collapse'); snap('right collapsed', '#side-right');
+  await click('#side-right .strip button'); snap('right reopened', '#side-right');
+
+  // Pages
+  await go('daily'); snap('daily', '#view-daily', '#side-right');
+  await type('#view-daily input[type=number]', '7.5'); await click(byText('#view-daily .seg button', '4')); await click(byText('#view-daily button', 'Update') || byText('#view-daily button', 'Save'));
+  snap('daily: saved', '#view-daily', '#side-right');
+
+  await go('directions'); snap('directions', '#view-directions');
+  await type('[data-key="new-dir"] input', 'Learning'); await submit('[data-key="new-dir"]'); snap('directions: added direction', '#view-directions');
+  const learnKey = $$('[data-key^="goal-"]').pop().dataset.key;
+  await type(`[data-key="${learnKey}"] input`, 'Read 12 books'); await submit(`[data-key="${learnKey}"]`); snap('directions: added goal', '#view-directions');
+  const gk = $$('[data-key^="task-"]').pop().dataset.key;
+  await type(`[data-key="${gk}"] input`, 'Read chapter 1'); await submit(`[data-key="${gk}"]`); snap('directions: added task to goal', '#view-directions');
+  await click(byText('#view-directions button.icon', '✎')); const ren = $('#view-directions input.rename'); ren.value = 'Health & body'; ren.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); await settle(); snap('directions: renamed first', '#view-directions');
+  await click($$('#view-directions button.icon').find((b) => b.title === 'Delete goal')); snap('directions: deleted a goal', '#view-directions');
+  await click($$('#view-directions button.icon').find((b) => b.title === 'Delete direction')); snap('directions: deleted a direction', '#view-directions');
+
+  await go('tasks'); snap('tasks', '#view-tasks');
+  await click(byText('#view-tasks .pager button', 'Next')); snap('tasks: page 2', '#view-tasks');
+  await type('#view-tasks select', 'done'); snap('tasks: done filter', '#view-tasks');
+  await type('#view-tasks select', 'unscheduled'); await type('#view-tasks input.search', 'loose task 1'); snap('tasks: search', '#view-tasks');
+  await type('#view-tasks input.search', ''); await type('#view-tasks select', 'all');
+  await type('[data-key="all-add"] input', 'From all tasks'); await submit('[data-key="all-add"]'); snap('tasks: added', '#view-tasks');
+
+  // Edit dialog
+  await click($('#view-tasks li .t')); snap('edit dialog open', '#edit');
+  await type('#e-title', 'Edited title'); await click('#e-today'); await type('#e-notes', 'some notes'); await click('#e-done');
+  await submit('#edit-form'); snap('edit saved', '#view-tasks'); if ($('#edit').open) $('#edit').close();
+  await click($('#view-tasks li .t')); promptAnswers = ['Brand new goal', 'Learning']; await type('#e-goal', '__new'); snap('edit: new goal made', '#edit');
+  await click('#e-delete'); snap('edit: deleted task', '#view-tasks'); if ($('#edit').open) $('#edit').close();
+  await click($('#view-tasks li .t')); await click('#e-cancel'); snap('edit: cancelled', '#edit');
+
+  // Focus
+  await go('focus'); snap('focus settings', '#view-focus');
+  await click(byText('#view-focus .presets button', 'Deep')); await click(byText('#view-focus button', 'Save')); snap('focus: deep preset saved', '#view-focus', '#side-left');
+  await click('#pomo-skip'); snap('skip to break', '#side-left'); await click('#pomo-reset'); snap('reset', '#side-left');
+  await type('#music', 'brown'); snap('music chosen', '#side-left'); await type('#music', 'off');
+
+  // Settings: every tab
+  await go('settings');
+  const tabs = $$('#view-settings .snav button').map((b) => b.textContent);
+  for (const t of tabs) { await click(byText('#view-settings .snav button', t)); snap('settings: ' + t, '#view-settings .spane'); }
+  await click(byText('#view-settings .snav button', 'Now page')); await click('#view-settings .check input'); snap('settings: toggled one', '#view-settings .spane', '#side-right');
+  await click(byText('#view-settings .snav button', 'Weather')); snap('weather pane', '#view-settings .spane');
+
+  // Calendar
+  await go('calendar'); await settle(300);
+  snap('calendar badges', '.fc-toolbar-title');
+  log.push('badges: ' + $$('.fc-daygrid-day .badge').map((b) => b.dataset.date.slice(5) + '=' + b.textContent).join(' '));
+  const today = day(0), tb = $(`.fc-daygrid-day[data-date="${today}"] .badge`);
+  await click(tb); snap('popover for today', '#pop');
+  await type('#pop form.add input', 'Added in popover'); await submit('#pop form'); await settle(200); snap('popover after add', '#pop');
+  key('Escape'); await settle(); snap('popover closed with Esc', '#pop');
+  await click(byText('.fc-toolbar button', 'List')); snap('calendar list view', '#view-calendar');
+
+  // Theme and keyboard
+  const th0 = D.documentElement.dataset.theme; await click('#btn-theme'); log.push(`theme ${th0} -> ${D.documentElement.dataset.theme}`); await click('#btn-theme');
+  await go('tasks'); key('Escape'); await settle(); log.push('Escape from tasks lands on: ' + view());
+
+  // Export and import
+  let exported = null; const realCreate = W.URL.createObjectURL;
+  W.URL.createObjectURL = (b) => { exported = b; return realCreate.call(W.URL, b); };
+  await click('#btn-export'); const ex = JSON.parse(await exported.text());
+  log.push(`export: v${ex.version} tasks=${ex.tasks.length} directions=${ex.directions.length} goals=${ex.goals.length} days=${Object.keys(ex.days).length}`);
+  const dt = new W.DataTransfer();
+  dt.items.add(new W.File([JSON.stringify({ app: 'compass', tasks: [{ id: 'imp1', title: 'Imported one', due: day(2), done: false }, { id: 't0', title: 'duplicate' }], directions: [{ id: 'dI', name: 'Imported dir' }], goals: [], days: { [day(-3)]: { sleep: 8, quality: 5, mood: 5 } } })], 'b.json'));
+  $('#file-import').files = dt.files; $('#file-import').dispatchEvent(new Event('change')); await settle(300);
+  await go('tasks'); await type('#view-tasks select', 'all'); await type('#view-tasks input.search', 'Imported'); snap('after import', '#view-tasks');
+
+  // Persistence: reload the app and check everything that was changed is still there.
+  await wait(800);
+  await new Promise((r) => { frame.onload = r; W.location.reload(); });
+  W = frame.contentWindow; D = frame.contentDocument; W.confirm = () => true;
+  for (let i = 0; i < 100 && !$('#pomo-task option'); i++) await wait(100);
+  await settle(300);
+  exported = null; const create2 = W.URL.createObjectURL;
+  W.URL.createObjectURL = (b) => { exported = b; return create2.call(W.URL, b); };
+  await click('#btn-export'); const again = JSON.parse(await exported.text());
+  log.push(`after reload: tasks=${again.tasks.length} directions=${again.directions.length} goals=${again.goals.length} days=${Object.keys(again.days).length}`);
+  log.push('after reload titles: ' + again.tasks.map((t) => t.title).slice(-6).join(' | '));
+}
+
+(async () => {
+  try { await run(); } catch (e) { errors.push('TEST CRASH: ' + e.stack); }
+  const text = log.join('\n') + '\n\n## errors (' + errors.length + ')\n' + errors.join('\n');
+  document.getElementById('out').textContent = errors.length ? 'ERRORS: ' + errors.length + '\n' + errors.join('\n') : 'No errors. ' + log.length + ' snapshots.';
+  fetch('/__report?name=' + (location.hash.slice(1) || 'smoke'), { method: 'POST', body: text }).catch(() => {});
+})();
+</script>

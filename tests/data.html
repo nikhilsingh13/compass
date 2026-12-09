@@ -1,0 +1,133 @@
+<!doctype html>
+<meta charset="utf-8"><title>Compass data tests</title>
+<body style="font:14px monospace;background:#111;color:#ddd;padding:1rem"><h3>Compass data layer tests</h3><pre id="out">running…</pre>
+<p>Fresh browser profile only. Open with <code>#all</code> to run every phase (seed, then reload and check, then sync with a pretend Google). Or run one phase: <code>#seed</code>, <code>#check</code>, <code>#sync</code>.</p>
+<script type="module">
+import { db } from "../src/db/db.js";
+import * as sync from "../src/sync/sync.js";
+// Phases run one after another when the page is opened with #all (the page reloads between them).
+const NEXT = { seed: 'check', check: 'sync' };
+function finish(phase, out, bad) {
+  const all = location.hash.slice(1) === 'all' || sessionStorage.getItem('compass.testrun');
+  const text = sessionStorage.getItem('compass.testresults') || '';
+  const results = text + '== ' + phase + '\n' + out.join('\n') + '\n' + (bad ? bad + ' FAILED' : 'phase passed') + '\n';
+  document.getElementById('out').textContent = results;
+  if (all && NEXT[phase]) {
+    sessionStorage.setItem('compass.testrun', '1'); sessionStorage.setItem('compass.testresults', results);
+    location.hash = NEXT[phase]; location.reload(); return;
+  }
+  sessionStorage.clear();
+  const failed = /FAILED|FAIL /.test(results);
+  const final = results + (failed ? 'SOME TESTS FAILED' : 'ALL PASSED') + '\n';
+  document.getElementById('out').textContent = final;
+  document.title = failed ? 'FAIL' : 'PASS';
+  fetch('/__report?name=data', { method: 'POST', body: final }).catch(() => {});
+}
+async function syncPhase() {
+  // Fake Google sign-in and a fake Drive, to test the whole flow without a real account.
+  const files = new Map(); let nextFile = 1; const out = []; let bad = 0;
+  const ok = (cond, name) => { out.push((cond ? 'PASS ' : 'FAIL ') + name); if (!cond) bad++; };
+  window.google = { accounts: { oauth2: { initTokenClient: (cfg) => ({ requestAccessToken: () => setTimeout(() => cfg.callback({ access_token: 'fake', expires_in: 3600 }), 0) }), revoke() {} } } };
+  const realFetch = window.fetch;
+  window.fetch = async (url, o = {}) => {
+    url = String(url);
+    if (!url.includes('googleapis.com')) return realFetch(url, o);
+    const json = (x) => new Response(JSON.stringify(x), { status: 200 });
+    if (url.includes('uploadType=media')) { files.set(url.match(/files\/([^?]+)/)[1], new Uint8Array(await new Response(o.body).arrayBuffer())); return json({}); }
+    if (url.includes('alt=media')) return new Response(files.get(url.match(/files\/([^?]+)/)[1]));
+    if (o.method === 'POST') { const id = 'f' + nextFile++; files.set(id, null); return json({ id }); }
+    return json({ files: [...files.keys()].map((id) => ({ id })) });
+  };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const states = []; window.addEventListener('compass-sync-state', (e) => states.push(e.detail.state));
+  let synced = null; window.addEventListener('compass-synced', (e) => { synced = e.detail; });
+  try {
+    const d = await db.open(); ok(d.mode === 'sqlite', 'database open');
+    ok(sync.getState() === 'off', 'starts signed out');
+    await sync.signIn();
+    ok(sync.getState() === 'ok' && sync.isOn(), 'sign in then sync (state=' + sync.getState() + ')');
+    const f1 = [...files.values()][0];
+    ok(f1 && String.fromCharCode(...f1.slice(0, 4)) === 'CPS0', 'default upload is Google-only (plain format)');
+    await sync.enableE2E('correct horse battery', 'correct horse battery');
+    const f2 = [...files.values()][0];
+    ok(sync.isE2E() && String.fromCharCode(...f2.slice(0, 4)) === 'CPS1', 'turning on encryption re-uploads encrypted');
+    ok(!new TextDecoder('latin1').decode(f2).includes('Remote'), 'encrypted upload hides task titles');
+    let threw = false; try { await sync.enableE2E('short', 'short'); } catch { threw = true; } ok(threw, 'short passphrase refused');
+    // another device adds a task to the encrypted file
+    const remote = await sync._test.open(f2, 'correct horse battery');
+    remote.tables.tasks.push({ id: 'phone1', title: 'Added on phone', notes: '', due: null, goal_id: null, done: 0, completed_at: null, created: 'x', updated_at: Date.now() + 5000, deleted: 0 });
+    files.set([...files.keys()][0], await sync._test.seal(remote, 'correct horse battery'));
+    // the remembered key cannot open a file made with another salt: expect passphrase prompt, no overwrite
+    await sync.syncNow();
+    ok(sync.getState() === 'needs-passphrase', 'file from another salt asks for the passphrase (state=' + sync.getState() + ')');
+    await sync.unlock('correct horse battery');
+    ok(sync.getState() === 'ok' && synced && synced.tasks.some((x) => x.title === 'Added on phone'), 'unlock pulls the phone task in (state=' + sync.getState() + ')');
+    await sync.disableE2E();
+    ok(!sync.isE2E() && String.fromCharCode(...[...files.values()][0].slice(0, 4)) === 'CPS0', 'turning encryption off uploads plain again');
+    await sync.signOut();
+    ok(sync.getState() === 'off' && !sync.isOn(), 'sign out');
+  } catch (e) { ok(false, 'exception: ' + e.message); }
+  finish('sync', out, bad);
+}
+(async () => {
+  const out = []; let bad = 0;
+  const ok = (cond, name) => { out.push((cond ? 'PASS ' : 'FAIL ') + name); if (!cond) bad++; };
+  const phase = location.hash.slice(1) === 'all' ? 'seed' : (location.hash.slice(1) || 'seed');
+  try {
+    if (phase === 'seed') {
+      localStorage.setItem('compass.v1', JSON.stringify([{ id: 'a1', title: 'Old task', notes: 'n', due: '2026-12-09', goalId: 'g1', done: false, created: '2026-12-01T10:00:00Z' }, { id: 'a2', title: 'Done task', done: true, completedAt: '2026-12-02T10:00:00Z' }]));
+      localStorage.setItem('compass.tree.v1', JSON.stringify({ directions: [{ id: 'd1', name: 'Health' }], goals: [{ id: 'g1', name: 'Run', directionId: 'd1' }] }));
+      localStorage.setItem('compass.days', JSON.stringify({ '2026-12-01': { sleep: 7.5, quality: 4, mood: 3 } }));
+      localStorage.setItem('compass.sessions', JSON.stringify([{ date: '2026-12-02', minutes: 25, task: 'a1', at: '2026-12-02T09:00:00Z' }]));
+    }
+    if (phase === 'sync') { await syncPhase(); return; }
+    const d = await db.open();
+    ok(d.mode === 'sqlite', 'uses SQLite (mode=' + d.mode + (d.problem ? ', problem: ' + d.problem : '') + ')');
+    if (phase === 'seed') {
+      ok(d.migrated === true, 'migrated old localStorage data');
+      ok(d.tasks.length === 2 && d.tasks[0].title === 'Old task' && d.tasks[0].goalId === 'g1', 'tasks round-trip');
+      ok(d.tasks[1].done === true && d.tasks[1].completedAt === '2026-12-02T10:00:00Z', 'done + completedAt');
+      ok(d.directions.length === 1 && d.goals[0].directionId === 'd1', 'directions and goals');
+      ok(d.days.length === 1 && d.days[0].sleep === 7.5, 'days');
+      ok(d.sessions.length === 1 && d.sessions[0].minutes === 25, 'sessions');
+      const s = { tasks: d.tasks.slice(), directions: d.directions, goals: d.goals, days: d.days, sessions: d.sessions };
+      s.tasks[0] = { ...s.tasks[0], title: 'Renamed' };           // edit
+      s.tasks = s.tasks.filter((t) => t.id !== 'a2');               // delete
+      s.tasks.push({ id: 'a3', title: 'New', notes: '', due: null, goalId: null, done: false, created: 'x' }); // add
+      await db.commit(s);
+      ok(true, 'commit edit + delete + add');
+      // sync: encryption round-trip, wrong passphrase, tampering
+      const T = sync._test, obj = { v: 1, tables: { tasks: [{ id: 'x', title: 'secret' }] } };
+      const blob = await T.seal(obj, 'correct horse battery');
+      ok(JSON.stringify(await T.open(blob, 'correct horse battery')) === JSON.stringify(obj), 'encrypt/decrypt round-trip');
+      ok(!new TextDecoder('latin1').decode(blob).includes('secret'), 'ciphertext does not contain the plaintext');
+      let threw = false; try { await T.open(blob, 'wrong passphrase!!'); } catch { threw = true; }
+      ok(threw, 'wrong passphrase is rejected');
+      const bad = blob.slice(); bad[bad.length - 5] ^= 1; threw = false; try { await T.open(bad, 'correct horse battery'); } catch { threw = true; }
+      ok(threw, 'tampered file is rejected');
+      const hd = blob.slice(); hd[10] ^= 1; threw = false; try { await T.open(hd, 'correct horse battery'); } catch { threw = true; }
+      ok(threw, 'tampered header is rejected');
+      const pl = await T.sealPlain(obj);
+      ok(JSON.stringify(await T.open(pl, null)) === JSON.stringify(obj), 'plain (Google-only) format round-trip');
+      ok(String.fromCharCode(...blob.slice(0, 4)) === 'CPS1' && String.fromCharCode(...pl.slice(0, 4)) === 'CPS0', 'format markers');
+      // sync: merge, newest wins
+      const dumped = await db.dump();
+      const a1 = dumped.tasks.find((r) => r.id === 'a1'), a3 = dumped.tasks.find((r) => r.id === 'a3');
+      ok(dumped.tasks.some((r) => r.id === 'a2' && r.deleted === 1), 'dump includes tombstones');
+      const r = await db.merge({ tasks: [{ ...a1, title: 'Remote', updated_at: a1.updated_at + 1000 }, { ...a3, title: 'Stale', updated_at: a3.updated_at - 1000 }, { id: 'a4', title: 'From phone', notes: '', done: 0, deleted: 0, updated_at: 5 }, { id: "x'); DROP TABLE tasks;--", title: 'evil', updated_at: 9, bogus: 1 }], nope: [{ a: 1 }] });
+      ok(r.changed === 3, 'merge applied 3 rows (got ' + r.changed + ')');
+      const ti = r.data.tasks.map((x) => x.title).join(',');
+      ok(ti.startsWith('Renamed,New,From phone') === false && ti.startsWith('Remote,New,From phone'), 'newer wins, older ignored, new row added, order kept (' + ti + ')');
+      ok(r.data.tasks.some((x) => x.title === 'evil' && x.id.startsWith("x');")) && r.data.tasks.length === 4, 'hostile id is stored as plain text; tables intact');
+      const bytes = await db.exportFile();
+      ok(bytes.length > 1000 && String.fromCharCode(...bytes.slice(0, 15)) === 'SQLite format 3', 'export is a real SQLite file (' + bytes.length + ' bytes)');
+    } else {
+      ok(!d.migrated, 'no second migration');
+      const titles = d.tasks.map((t) => t.title).join(',');
+      ok(titles.startsWith('Remote,New,From phone,evil'), 'edits and merged rows survive reload (' + titles + ')');
+      ok(d.days.length === 1 && d.sessions.length === 1, 'days and sessions survive reload');
+    }
+  } catch (e) { ok(false, 'exception: ' + e.message); }
+  finish(phase, out, bad);
+})();
+</script>
