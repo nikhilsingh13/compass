@@ -5,7 +5,7 @@ A calm place for tasks, focus and daily data. A static website: no server, no bu
 ## Run it
 
 ```
-python3 -m http.server 8000 --bind 127.0.0.1      # from this folder
+python3 scripts/serve.py                              # from this folder; like http.server but never lets the browser keep old files
 ```
 Open http://localhost:8000 in Chrome.
 

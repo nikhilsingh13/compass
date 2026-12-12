@@ -2,6 +2,7 @@
 // Each one changes the data, then saves and redraws (commit), unless a comment says otherwise.
 import { state, commit, persist } from './state.js';
 import { todayStr } from './dates.js';
+import { cleanRule, nextAfter } from './repeat.js';
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const byId = (id) => state.tasks.find((t) => t.id === id);
@@ -19,16 +20,29 @@ function setDone(t, value) {
 export function addTask(title, due, goalId) {
   title = title.trim();
   if (!title) return;
-  state.tasks.push({ id: uid(), title, notes: '', due: due || null, goalId: goalId || null, done: false, starred: false, created: new Date().toISOString() });
+  state.tasks.push({ id: uid(), title, notes: '', due: due || null, goalId: goalId || null, done: false, starred: false, repeat: null, created: new Date().toISOString() });
   commit();
 }
-export function markDone(t, value) { setDone(t, value); commit(); }
+// Finishing a repeating task keeps a finished copy (so your history shows it) and moves the task itself to its next date.
+function finishRepeating(t) {
+  const now = new Date().toISOString();
+  state.tasks.push({ id: uid(), title: t.title, notes: t.notes || '', due: t.due, goalId: t.goalId, done: true, completedAt: now,
+    starred: !!t.starred, repeat: null, created: now });
+  if (t.repeat === 'monthly' && t.due) t.repeat = 'monthly:' + Number(t.due.slice(8));   // older rule: remember the day
+  t.due = nextAfter(t.repeat, t.due, todayStr()) || t.due;
+}
+export function markDone(t, value) {
+  if (value && t.repeat) finishRepeating(t); else setDone(t, value);
+  commit();
+}
 export function toggleStar(t) { t.starred = !t.starred; commit(); }
 export function moveTask(t, due) { t.due = due; commit(); }
-export function updateTask(t, { title, due, notes, done, goalId }) {
+export function updateTask(t, { title, due, notes, done, goalId, repeat }) {
   t.title = title.trim() || t.title;
-  t.due = due || null; t.notes = notes; t.goalId = goalId || null;
-  setDone(t, done);
+  t.notes = notes; t.goalId = goalId || null;
+  t.repeat = cleanRule(repeat);
+  t.due = due || (t.repeat ? todayStr() : null);      // a repeating task always has a date
+  if (done && t.repeat && !t.done) finishRepeating(t); else setDone(t, done);
   commit();
 }
 export function deleteTask(id) { state.tasks = state.tasks.filter((t) => t.id !== id); commit(); }

@@ -11,6 +11,9 @@ tail -1 "$OUT/data.txt" 2>/dev/null; grep -q "ALL PASSED" "$OUT/data.txt" 2>/dev
 echo "== weather location messages (tests/weather.html)"
 bash scripts/browser-test.sh tests/weather.html 30 weather >/dev/null || fail=1
 tail -1 "$OUT/weather.txt" 2>/dev/null; grep -q "ALL PASSED" "$OUT/weather.txt" 2>/dev/null || fail=1
+echo "== repeat rules (tests/repeat.html)"
+bash scripts/browser-test.sh tests/repeat.html 30 repeat >/dev/null || fail=1
+tail -1 "$OUT/repeat.txt" 2>/dev/null; grep -q "ALL PASSED" "$OUT/repeat.txt" 2>/dev/null || fail=1
 echo "== every page and button (tests/smoke.html)"
 label="${2:-smoke}"
 bash scripts/browser-test.sh "tests/smoke.html#$label" 120 "$label" >/dev/null || fail=1

@@ -45,7 +45,7 @@
         <select id="pomo-task" aria-label="Task to focus on"></select>
         <div class="pomo-btns">
           <button id="pomo-start" class="primary">Start</button>
-          <button id="pomo-reset">Reset</button>
+          <button id="pomo-reset" title="Stop and save the minutes you focused">Stop</button>
           <button id="pomo-skip" title="Switch between focus and break">Skip</button>
         </div>
         <div class="music">
@@ -76,6 +76,10 @@
       <h3>Task</h3>
       <label>Title <input id="e-title" required></label>
       <label>Due date <input id="e-due" type="date"> <button type="button" id="e-today">Set to today</button></label>
+      <label>Repeat
+        <select id="e-repeat"></select>
+        <input id="e-every" type="number" min="1" max="999" value="2" aria-label="Number of days" hidden>
+      </label>
       <label>Goal <select id="e-goal"></select></label>
       <label>Notes <textarea id="e-notes" rows="3"></textarea></label>
       <label class="row"><input id="e-done" type="checkbox"> Done</label>

@@ -57,6 +57,7 @@ main { flex: 1; display: flex; min-height: 0; }
 }
 .tasks li span.t { flex: 1; cursor: pointer; word-break: break-word; }
 .tasks li.overdue span.d { color: var(--danger); }
+.tasks li span.rep { color: var(--muted); font-size: 14px; }
 .tasks li span.d { color: var(--muted); font-size: 12px; }
 .tasks li button.star { background: none; border: 0; padding: 0 4px; font-size: 18px; line-height: 1; color: var(--muted); cursor: pointer; }
 .tasks li button.star:hover { color: var(--accent); }

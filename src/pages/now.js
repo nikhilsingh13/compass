@@ -7,7 +7,7 @@ import { state } from '../core/state.js';
 import { addTask, moveTask } from '../core/model.js';
 import { settings } from '../core/settings.js';
 import { todayStr, timeStr } from '../core/dates.js';
-import { focusOn } from '../features/focus/timer.js';
+import { focusOn, stopFocus, focusStatus, onFocusChange } from '../features/focus/timer.js';
 
 export const wide = true;
 
@@ -23,9 +23,9 @@ export function render(root) {
   clock.append(big, el('div', 'muted', new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })));
   island.append(clock);
   if (settings.now.next) {
-    const next = open[0], box = el('div', 'next');
-    if (next) box.append(el('span', 'k', 'Next up'), el('span', 'nt', next.title), button('Focus on this', () => focusOn(next.id), 'primary'));
-    else box.append(el('span', 'k', plan.length ? 'Everything planned is done. Nice.' : 'Nothing planned yet. Add what you intend to do today.'));
+    const box = el('div', 'next');
+    box.id = 'now-next';
+    drawNext(box, open, plan.length);
     island.append(box);
   }
 
@@ -48,6 +48,25 @@ export function render(root) {
   }
   root.append(island, card);
 }
+
+// "Next up": the task being focused on (with minutes so far and Stop), else the first open task of today.
+function drawNext(box, open, planned) {
+  const f = focusStatus(), next = state.tasks.find((t) => t.id === f.task && !t.done && (f.focusing || f.paused)) || open[0];
+  box.replaceChildren();
+  if (!next) { box.append(el('span', 'k', planned ? 'Everything planned is done. Nice.' : 'Nothing planned yet. Add what you intend to do today.')); return; }
+  const mine = next.id === f.task;
+  if (mine && f.focusing) box.append(el('span', 'k', 'Focusing'), el('span', 'nt', next.title), el('span', 'muted', `${f.minutes} min`), button('Stop', stopFocus));
+  else if (mine && f.paused) box.append(el('span', 'k', 'Paused'), el('span', 'nt', next.title), el('span', 'muted', `${f.minutes} min`), button('Resume', () => focusOn(next.id), 'primary'), button('Stop', stopFocus));
+  else box.append(el('span', 'k', 'Next up'), el('span', 'nt', next.title), button('Focus on this', () => focusOn(next.id), 'primary'));
+}
+// When the timer starts, stops or another minute passes, redraw only the "Next up" box (not the whole page).
+onFocusChange(() => {
+  const box = document.getElementById('now-next');
+  if (!box) return;
+  const today = todayStr();
+  const open = state.tasks.filter((t) => t.due && !t.done && t.due <= today).sort((a, b) => starFirst(a, b) || a.due.localeCompare(b.due));
+  drawNext(box, open, state.tasks.some((t) => t.due === today) || open.length);
+});
 
 // Keep the big clock ticking while the Now page is showing.
 export function initNowClock() {

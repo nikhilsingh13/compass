@@ -2,6 +2,7 @@
 import { $ } from '../ui/dom.js';
 import { state, commit } from '../core/state.js';
 import { todayStr } from '../core/dates.js';
+import { cleanRule } from '../core/repeat.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const inRange = (v, lo, hi) => (Number.isFinite(Number(v)) && v !== null && v !== '' && Number(v) >= lo && Number(v) <= hi ? Number(v) : null);
@@ -33,7 +34,7 @@ async function importBackup(file) {
   state.tasks.push(...fresh.map((t) => ({
     id: String(t.id), goalId: t.goalId ? String(t.goalId) : null, title: t.title, notes: String(t.notes || ''),
     due: DATE.test(t.due) ? t.due : null, done: !!t.done, completedAt: t.done && t.completedAt ? String(t.completedAt) : null,
-    starred: !!t.starred, created: typeof t.created === 'string' && t.created ? t.created : new Date().toISOString(),
+    starred: !!t.starred, repeat: cleanRule(t.repeat), created: typeof t.created === 'string' && t.created ? t.created : new Date().toISOString(),
   })));
   commit();
 }

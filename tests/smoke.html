@@ -70,6 +70,17 @@ async function run() {
   snap('now: first heading folded', '#view-today');
   await click('#view-today .primary'); snap('now: focus on next', '#side-left', '#view-today'); await click('#pomo-start'); // pause again
   snap('after pause', '#side-left');
+  // Focus time is saved when you stop early: resume, let 12 minutes pass (fake clock), press Stop on the Now page.
+  { const realNow = W.Date.now.bind(W.Date), before = W.document.getElementById('pomo-stats').textContent;
+    await click(byText('#now-next button', 'Resume'));
+    if (!/Focusing/i.test($('#now-next').textContent)) log.push('!! Now page does not show Focusing after Resume');
+    W.Date.now = () => realNow() + 12 * 60000; await wait(400);
+    if (!/12 min/.test($('#now-next').textContent)) log.push('!! Now page does not count the minutes: ' + $('#now-next').textContent);
+    await click(byText('#now-next button', 'Stop')); W.Date.now = realNow;
+    const after = $('#pomo-stats').textContent;
+    if (!/Next up/.test($('#now-next').textContent)) log.push('!! Stop did not end the focus on the Now page');
+    if (before === after || !/37 min/.test(after)) log.push('!! 12 focused minutes were not saved (' + before + ' -> ' + after + ')');
+    snap('focus: stopped early, minutes saved', '#side-left', '#now-next'); }
 
   // Capture bar
   await type('#capture-input', 'From capture bar'); await submit('#capture'); snap('capture added', '#view-today');
@@ -113,6 +124,21 @@ async function run() {
   await click('#e-delete'); snap('edit: deleted task', '#view-tasks'); if ($('#edit').open) $('#edit').close();
   await click($('#view-tasks li .t')); await click('#e-cancel'); snap('edit: cancelled', '#edit');
 
+  // Repeating task: set "every day", finish it once, expect a finished copy and the task moved to tomorrow
+  await type('#view-tasks select', 'open');
+  const openLi = () => $$('#view-tasks li').find((l) => l.querySelector('input[type=checkbox]') && !l.querySelector('input[type=checkbox]').checked);
+  const repTitle = openLi().querySelector('.t').textContent;
+  await click(openLi().querySelector('.t')); await type('#e-repeat', 'daily'); await submit('#edit-form'); if ($('#edit').open) $('#edit').close();
+  snap('repeat: set to daily', '#view-tasks');
+  const repLi = () => $$('#view-tasks li').find((l) => l.querySelector('.rep') && l.querySelector('.t').textContent === repTitle);
+  if (!repLi()) log.push('!! repeat marker missing after saving a repeat rule');
+  await click(repLi().querySelector('input[type=checkbox]')); snap('repeat: finished once', '#view-tasks');
+  { const tm = new Date(); tm.setDate(tm.getDate() + 1); const want = String(tm.getMonth() + 1).padStart(2, '0') + '-' + String(tm.getDate()).padStart(2, '0');
+    const l = repLi(); if (!l || !l.textContent.includes(want) || l.querySelector('input[type=checkbox]').checked) log.push('!! repeating task did not move to tomorrow (' + want + ')'); }
+  await type('#view-tasks select', 'done');
+  if (!$$('#view-tasks li').some((l) => l.querySelector('.t').textContent === repTitle)) log.push('!! finished copy of the repeating task is missing from Done');
+  snap('repeat: finished copy is in Done', '#view-tasks');
+
   // Focus
   await go('focus'); snap('focus settings', '#view-focus');
   await click(byText('#view-focus .presets button', 'Deep')); await click(byText('#view-focus button', 'Save')); snap('focus: deep preset saved', '#view-focus', '#side-left');
@@ -143,6 +169,8 @@ async function run() {
   // Export and import
   let exported = null; const realCreate = W.URL.createObjectURL;
   W.URL.createObjectURL = (b) => { exported = b; return realCreate.call(W.URL, b); };
+  const realClick = W.HTMLAnchorElement.prototype.click;     // do not really download: tests must not leave files in ~/Downloads
+  W.HTMLAnchorElement.prototype.click = function () { if (this.download) return; return realClick.call(this); };
   await click('#btn-export'); const ex = JSON.parse(await exported.text());
   log.push(`export: v${ex.version} tasks=${ex.tasks.length} directions=${ex.directions.length} goals=${ex.goals.length} days=${Object.keys(ex.days).length}`);
   const dt = new W.DataTransfer();
@@ -157,6 +185,7 @@ async function run() {
   for (let i = 0; i < 100 && !$('#pomo-task option'); i++) await wait(100);
   await settle(300);
   exported = null; const create2 = W.URL.createObjectURL;
+  { const rc = W.HTMLAnchorElement.prototype.click; W.HTMLAnchorElement.prototype.click = function () { if (this.download) return; return rc.call(this); }; }   // the reload made a new window
   W.URL.createObjectURL = (b) => { exported = b; return create2.call(W.URL, b); };
   await click('#btn-export'); const again = JSON.parse(await exported.text());
   log.push(`after reload: tasks=${again.tasks.length} directions=${again.directions.length} goals=${again.goals.length} days=${Object.keys(again.days).length}`);
@@ -165,6 +194,7 @@ async function run() {
 
 (async () => {
   try { await run(); } catch (e) { errors.push('TEST CRASH: ' + e.stack); }
+  errors.push(...log.filter((l) => l.startsWith('!!')));     // a failed check counts as an error
   const text = log.join('\n') + '\n\n## errors (' + errors.length + ')\n' + errors.join('\n');
   document.getElementById('out').textContent = errors.length ? 'ERRORS: ' + errors.length + '\n' + errors.join('\n') : 'No errors. ' + log.length + ' snapshots.';
   fetch('/__report?name=' + (location.hash.slice(1) || 'smoke'), { method: 'POST', body: text }).catch(() => {});

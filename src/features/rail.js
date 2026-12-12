@@ -4,7 +4,7 @@ import { $, el, button } from '../ui/dom.js';
 import { settings } from '../core/settings.js';
 import { todayStr } from '../core/dates.js';
 import { go } from '../core/router.js';
-import { CONNECTORS, metricFrom } from '../connectors/index.js';
+import { metricFrom } from '../connectors/index.js';
 import { weatherReady, weatherNow, weatherError, weatherText, daylight, fetchWeather, onWeatherChange } from '../connectors/weather.js';
 import { openSettings } from '../pages/settings.js';
 
@@ -59,12 +59,6 @@ export function refreshRail() {
     rail.append(w);
   }
 
-  const planned = CONNECTORS.filter((c) => c.status() === 'planned');
-  stripBtn('⋯', 'More connectors');
-  const more = widget('More connectors', 'Settings', () => openSettings(planned[0].id));
-  more.classList.add('soft');
-  more.append(el('div', 'muted', planned.map((c) => c.name.split(' (')[0]).join(', ') + ' are planned. Click to see what each needs.'));
-  rail.append(more);
 }
 
 export function initRail() { onWeatherChange(refreshRail); }

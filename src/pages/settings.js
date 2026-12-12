@@ -21,7 +21,7 @@ function nowPane(p) {
 }
 
 function connectorPane(p) {
-  const c = CONNECTORS.find((x) => x.id === tab) || CONNECTORS[0], status = c.status();
+  const c = CONNECTORS.find((x) => x.id === tab && x.status() !== 'planned') || CONNECTORS[0], status = c.status();
   const head = el('div', 'head');
   head.append(el('h3', 'ptitle', c.name), el('span', 'badge2 ' + status, STATUS_LABEL[status]));
   p.append(head, note(c.blurb),
@@ -40,7 +40,10 @@ export function render(root) {
   nav.append(el('div', 'ngroup', 'General'));
   item('now', 'Now page'); item('focus', 'Focus');
   nav.append(el('div', 'ngroup', 'Connectors'));
-  CONNECTORS.forEach((c) => item(c.id, c.name, c.status()));
+  // Connectors that are not built yet stay out of the list; one line names them.
+  CONNECTORS.filter((c) => c.status() !== 'planned').forEach((c) => item(c.id, c.name, c.status()));
+  const later = CONNECTORS.filter((c) => c.status() === 'planned').map((c) => c.name);
+  if (later.length) nav.append(el('div', 'muted later', 'Coming later: ' + later.join(', ')));
 
   if (tab === 'now') nowPane(pane);
   else if (tab === 'focus') renderFocus(pane);

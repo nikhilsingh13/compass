@@ -94,7 +94,7 @@ async function syncPhase() {
       const s = { tasks: d.tasks.slice(), directions: d.directions, goals: d.goals, days: d.days, sessions: d.sessions };
       s.tasks[0] = { ...s.tasks[0], title: 'Renamed' };           // edit
       s.tasks = s.tasks.filter((t) => t.id !== 'a2');               // delete
-      s.tasks.push({ id: 'a3', title: 'New', notes: '', due: null, goalId: null, done: false, created: 'x', starred: true }); // add (starred)
+      s.tasks.push({ id: 'a3', title: 'New', notes: '', due: null, goalId: null, done: false, created: 'x', starred: true, repeat: 'weekly:1,3' }); // add (starred)
       await db.commit(s);
       ok(true, 'commit edit + delete + add');
       // sync: encryption round-trip, wrong passphrase, tampering
@@ -119,6 +119,7 @@ async function syncPhase() {
       ok(r.changed === 3, 'merge applied 3 rows (got ' + r.changed + ')');
       const ti = r.data.tasks.map((x) => x.title).join(',');
       ok(ti.startsWith('Renamed,New,From phone') === false && ti.startsWith('Remote,New,From phone'), 'newer wins, older ignored, new row added, order kept (' + ti + ')');
+      ok(r.data.tasks.find((x) => x.id === 'a3').repeat === 'weekly:1,3' && !r.data.tasks.find((x) => x.id === 'a4').repeat, 'repeat rule kept; a sync row from an older version has no rule');
       ok(r.data.tasks.find((x) => x.id === 'a3').starred === true && r.data.tasks.find((x) => x.id === 'a4').starred === false, 'star kept; a sync row from an older version (no star column) reads as not starred');
       ok(r.data.tasks.some((x) => x.title === 'evil' && x.id.startsWith("x');")) && r.data.tasks.length === 4, 'hostile id is stored as plain text; tables intact');
       const bytes = await db.exportFile();
@@ -128,6 +129,7 @@ async function syncPhase() {
       const titles = d.tasks.map((t) => t.title).join(',');
       ok(titles.startsWith('Remote,New,From phone,evil'), 'edits and merged rows survive reload (' + titles + ')');
       ok(d.tasks.find((t) => t.id === 'a3').starred === true, 'a star survives reload');
+      ok(d.tasks.find((t) => t.id === 'a3').repeat === 'weekly:1,3', 'a repeat rule survives reload');
       ok(d.days.length === 1 && d.sessions.length === 1, 'days and sessions survive reload');
     }
   } catch (e) { ok(false, 'exception: ' + e.message); }
