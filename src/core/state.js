@@ -14,9 +14,9 @@ export function setData(d) {
   state.days = Object.fromEntries(d.days.map(({ date, ...v }) => [date, v]));
 }
 
-export function persist() {
-  db.commit({ ...state, days: Object.entries(state.days).map(([date, v]) => ({ date, ...v })) });
-}
+const everything = () => ({ ...state, days: Object.entries(state.days).map(([date, v]) => ({ date, ...v })) });
+db.follow(everything);
+export function persist() { db.commit(everything); }
 
 const listeners = [];
 export const onChange = (fn) => listeners.push(fn);

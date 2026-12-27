@@ -26,7 +26,7 @@ function backupPane(p) {
   const row = el('div', 'actions'), save = button('Download a backup', exportBackup, 'primary'), load = button('Load a backup', pickBackup);
   save.id = 'btn-export'; load.id = 'btn-import';
   row.append(save, load);
-  p.append(el('h3', 'ptitle', 'Backup'), note('One file with your tasks, goals, daily data, focus sessions and settings. Loading adds what is missing; it never removes anything.'), row);
+  p.append(el('h3', 'ptitle', 'Backup'), note('One file with your tasks, goals, journal, focus sessions, settings and what you entered by hand. Numbers from Garmin and Withings are not in it. Loading adds what is missing; it never removes anything.'), row);
 }
 
 function connectorPane(p) {

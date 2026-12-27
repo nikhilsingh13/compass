@@ -1,12 +1,12 @@
 <!doctype html>
 <meta charset="utf-8"><title>Compass data tests</title>
 <body style="font:14px monospace;background:#111;color:#ddd;padding:1rem"><h3>Compass data layer tests</h3><pre id="out">running…</pre>
-<p>Fresh browser profile only. Open with <code>#all</code> to run every phase (seed, then reload and check, then sync with a pretend Google). Or run one phase: <code>#seed</code>, <code>#check</code>, <code>#sync</code>.</p>
+<p>Fresh browser profile only. Open with <code>#all</code> to run every phase (seed, then reload and check, then sync with a pretend Google, then edits during a sync). Or run one phase: <code>#seed</code>, <code>#check</code>, <code>#sync</code>, <code>#during</code>.</p>
 <script type="module">
 import { db } from "../src/db/db.js";
 import * as sync from "../src/sync/sync.js";
 // Phases run one after another when the page is opened with #all (the page reloads between them).
-const NEXT = { seed: 'check', check: 'sync' };
+const NEXT = { seed: 'check', check: 'sync', sync: 'during' };
 function finish(phase, out, bad) {
   const all = location.hash.slice(1) === 'all' || sessionStorage.getItem('compass.testrun');
   const text = sessionStorage.getItem('compass.testresults') || '';
@@ -96,6 +96,28 @@ async function syncPhase() {
       localStorage.setItem('compass.sessions', JSON.stringify([{ date: '2026-12-02', minutes: 25, task: 'a1', at: '2026-12-02T09:00:00Z' }]));
     }
     if (phase === 'sync') { await syncPhase(); return; }
+    if (phase === 'during') {            // what you do while a sync is running
+      const { state, setData } = await import('../src/core/state.js'), M = await import('../src/core/model.js');
+      setData(await db.open()); window.addEventListener('compass-synced', (e) => setData(e.detail));
+      const row = (id, title, extra) => ({ id, title, notes: '', done: 0, deleted: 0, updated_at: Date.now() + 60000, ...extra });
+      const pause = () => new Promise((r) => setTimeout(r, 0)), names = [];
+      for (let i = 0; i < 25; i++) {     // before, during and right after the merge
+        const doomed = 'doomed' + i; M.addTask(doomed);
+        const p = db.merge({ tasks: [row('r' + i, 'remote' + i)] });
+        M.addTask('at once' + i); for (let k = 0; k < i % 5; k++) await pause();
+        M.addTask('during' + i); M.addEntry({ note: 'words' + i }); M.deleteTask(state.tasks.find((t) => t.title === doomed).id);
+        await p; M.addTask('after' + i); names.push('remote' + i, 'at once' + i, 'during' + i, 'after' + i);
+      }
+      M.addTask('twice'); await pause(); const twice = state.tasks.at(-1);
+      for (let i = 1; i <= 30; i++) { twice.notes = 'n' + i; db.commit(() => ({ ...state, days: [] })); if (i % 3) await pause(); }
+      await db.dump(); await db.dump(); ok((await db.dump()).tasks.find((t) => t.id === twice.id).notes === 'n30', 'quick changes one after another: the last one is saved');
+      let failed = false; await db.merge(null).catch(() => { failed = true; }); M.addTask('after a failed sync'); names.push('after a failed sync');
+      const kept = await db.dump(), alive = new Set(kept.tasks.filter((t) => !t.deleted).map((t) => t.title)), shown = new Set(state.tasks.map((t) => t.title));
+      ok(failed && names.every((n) => alive.has(n) && shown.has(n)), 'nothing typed during a sync is lost, nor what the sync brought: ' + names.filter((n) => !alive.has(n) || !shown.has(n)).slice(0, 5));
+      ok(kept.journal.filter((e) => !e.deleted && /^words/.test(e.note)).length === 25, 'nor journal entries');
+      ok(![...alive, ...shown].some((n) => /^doomed/.test(n)), 'what you deleted during a sync stays deleted');
+      return finish(phase, out, bad);
+    }
     const d = await db.open();
     ok(d.mode === 'sqlite', 'uses SQLite (mode=' + d.mode + (d.problem ? ', problem: ' + d.problem : '') + ')');
     if (phase === 'seed') {

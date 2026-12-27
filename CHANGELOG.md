@@ -15,6 +15,7 @@ Each release is a git tag (`v0.1.0`). Newest first.
 - Page links are always visible: on top on a computer, at the bottom on a phone.
 - Garmin (official Personal API) and Withings: sleep (length, times, stages, stress, oxygen, breathing), Body Battery, heart rate, steps and weight, fetched by a small helper on your own computer (`backend/`, started by `scripts/serve.py`). The numbers reach your phone through Drive sync.
 - Withings scales also bring body fat, muscle, water, bone, visceral fat, metabolic age and pulse, in three small boxes. Connecting needs no copying of codes any more.
+- Fixed: something added or changed while a sync was finishing could be lost.
 - Mail digest: what may need a reply, what you wait for, senders you never open. Read-only, senders and subjects only.
 - Ghostfolio: how close to a million, under goals and directions about that.
 - `scripts/serve.py` no longer serves `private/`, `data/` or hidden files.

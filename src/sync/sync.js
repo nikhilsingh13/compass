@@ -34,13 +34,11 @@ export async function syncNow() {
   running = true; setState('syncing');
   try {
     const file = await findFile();
-    let fresh = null;
     if (file) {
       const r = await readFile(await download(file.id), null);
       if (r.needPass) { localStorage.setItem(LS.e2e, '1'); setState('needs-passphrase'); return; }
       if (r.keyinfo) { localStorage.setItem(LS.e2e, '1'); saveKeyInfo(r.keyinfo); }
-      const res = await db.merge(r.obj.tables);
-      if (res.changed) fresh = res.data;
+      await db.merge(r.obj.tables);                    // announces `compass-synced` itself, so nothing you type meanwhile is lost
     }
     const payload = { v: 1, at: new Date().toISOString(), tables: await db.dump() };
     let blob;
@@ -52,7 +50,6 @@ export async function syncNow() {
     } else blob = await sealPlain(payload);
     await upload(file && file.id, blob);
     localStorage.setItem(LS.last, new Date().toISOString());
-    if (fresh) window.dispatchEvent(new CustomEvent('compass-synced', { detail: fresh }));
     setState('ok');
   } catch (e) {
     if (e.signin) setState('needs-signin'); else setState('error', e.message);

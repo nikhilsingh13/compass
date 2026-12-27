@@ -9,7 +9,7 @@ import { markdown } from '../core/markdown.js';
 
 const KEY = 'compass.mind';
 export const LONGEST = 20000;                       // characters in one entry
-let when = 'today', editing = null;
+let when = 'today', editing = null, before = '';
 
 function draft() {                                  // earlier versions also kept an unfinished list of tasks here
   const d = readJSON(KEY, {}) || {}, items = Array.isArray(d.items) ? d.items.map((i) => '- ' + i.title).join('\n') : '';
@@ -43,7 +43,7 @@ function read(on) {
 export function writeEntry(entry = null) {          // null: a new one, starting from your draft
   slide(false);
   editing = entry ? entry.id : null;
-  $('q-text').value = entry ? entry.note || '' : draft();
+  $('q-text').value = before = entry ? entry.note || '' : draft();
   $('write').showModal(); read(false); $('q-text').focus();
 }
 
@@ -78,9 +78,11 @@ export function initQuickAdd() {
     if (old) { if (old.note !== note) updateEntry(old.id, { note }); } else { writeJSON(KEY, { text: '' }); addEntry({ note }); }
     editing = null;
   };
+  const sure = (id) => id !== 'write' || !editing || text.value === before || confirm('Close without saving your changes?');      // a new text is kept as a draft anyway
   ['quick', 'write'].forEach((id) => {
-    const dlg = $(id);
-    dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };       // the dimmed page around it
-    dlg.querySelector('.qclose').onclick = () => dlg.close();
+    const dlg = $(id), leave = () => { if (sure(id)) dlg.close(); };
+    dlg.onclick = (e) => { if (e.target === dlg) leave(); };           // the dimmed page around it
+    dlg.querySelector('.qclose').onclick = leave;
+    dlg.oncancel = (e) => { if (!sure(id)) e.preventDefault(); };      // Escape
   });
 }

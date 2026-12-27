@@ -1,6 +1,7 @@
 // Compass data layer. The rest of the app only talks to `db` (below), never to SQL.
 // Mode "sqlite": SQLite in a worker. Mode "local": old localStorage fallback if the browser can't do it.
-// Announces `compass-saved` on window after every successful save (sync listens), `compass-save-error` on failure.
+// Announces `compass-saved` on window after every successful save (sync listens), `compass-save-error` on failure,
+// and `compass-synced` ({detail: all data}) when a sync brought in another device's changes.
 import { readJSON } from '../core/storage.js';
 
 const TABLES = ['tasks', 'directions', 'goals', 'days', 'journal', 'sessions'];
@@ -67,10 +68,12 @@ async function open() {
 }
 
 // Save whatever changed since last time. Safe to call often; saves run one after another.
-function commit(state) {
+// Give a function that returns the data, so that a save which had to wait for a sync writes what is there now, not what was there before.
+function commit(data) {
   queue = queue.then(async () => {
-    const changes = diff(state);
+    const state = typeof data === 'function' ? data() : data, changes = diff(state);
     if (!changes) return;
+    const sent = Object.entries(changes).map(([t, c]) => [t, c.put.map((o) => [o[KEYS[t]], JSON.stringify(o)]), c.del]);     // as it is now: it may change again while saving
     if (mode === 'sqlite') await call('commit', { changes });
     else {
       localStorage.setItem(LEGACY.tasks, JSON.stringify(state.tasks));
@@ -79,7 +82,7 @@ function commit(state) {
       localStorage.setItem(LEGACY.journal, JSON.stringify(state.journal || []));
       localStorage.setItem(LEGACY.sessions, JSON.stringify(state.sessions));
     }
-    for (const [t, c] of Object.entries(changes)) { for (const o of c.put) known[t].set(o[KEYS[t]], JSON.stringify(o)); for (const k of c.del) known[t].delete(k); }
+    for (const [t, put, del] of sent) { for (const [k, sig] of put) known[t].set(k, sig); for (const k of del) known[t].delete(k); }
     window.dispatchEvent(new Event('compass-saved'));
   }).catch((err) => { console.error('Compass save failed', err); window.dispatchEvent(new CustomEvent('compass-save-error', { detail: err.message })); });
   return queue;
@@ -95,5 +98,25 @@ const putMetrics = (rows) => (queue = queue.then(async () => {
 
 // Sync helpers: dump everything, or merge rows from another device (returns the fresh data).
 const dump = () => queue.then(() => { if (mode !== 'sqlite') throw new Error('sync needs the database'); return call('dump'); });
-const merge = (remote) => (queue = queue.then(async () => { const r = await call('merge', remote); remember(r.data); return r; }));
-export const db = { open, commit, putMetrics, dump, merge, exportFile: () => call('export') };
+// What you changed here and is not saved yet is put back on top, in the same step: nothing typed during a sync is lost.
+// Then `compass-synced` hands the result to the app at once; the app must take it over before the next save.
+let current = null;                     // returns the data the app has now
+const follow = (fn) => { current = fn; };
+const merge = (remote) => {
+  const step = queue.then(async () => {
+    const r = await call('merge', remote);
+    if (!r.changed) return r;
+    const mine = (current && diff(current())) || {}, data = { ...r.data };
+    remember(r.data);
+    for (const [t, { put, del }] of Object.entries(mine)) {
+      const key = KEYS[t], rows = new Map(data[t].map((o) => [o[key], o]));
+      put.forEach((o) => rows.set(o[key], o)); del.forEach((k) => rows.delete(k));
+      data[t] = [...rows.values()];
+    }
+    window.dispatchEvent(new CustomEvent('compass-synced', { detail: data }));
+    return { ...r, data };
+  });
+  queue = step.catch(() => {});         // a sync that fails must not stop later saves
+  return step;
+};
+export const db = { open, follow, commit, putMetrics, dump, merge, exportFile: () => call('export') };
