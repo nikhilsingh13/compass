@@ -1,21 +1,78 @@
 #!/usr/bin/env python3
-"""Local web server for Compass that tells the browser NOT to keep old copies of files.
-Python's plain `http.server` lets Chrome cache JavaScript modules, so after an update you can get a mix of old and
-new files and a page that looks broken. Use this instead:
+"""Local web server for Compass, plus the helper that talks to Garmin, Withings, mail, Ghostfolio and the local model.
 
     python3 scripts/serve.py            # http://localhost:8000
     python3 scripts/serve.py 8080       # another port
+
+It tells the browser NOT to keep old copies of files (plain `http.server` lets Chrome mix old and new modules).
+Only this computer can reach it. The helper lives in backend/ and answers under /api/.
 """
-import http.server, os, sys
+import http.server, json, os, posixpath, sys, urllib.parse
 
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'backend'))
+import api
+
+LOCAL = {'localhost', '127.0.0.1'}
 
 
-class NoCache(http.server.SimpleHTTPRequestHandler):
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=ROOT, **k)
+
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Frame-Options', 'DENY')            # no other website may show Compass inside itself
         super().end_headers()
 
+    def answer(self, status, value):
+        data = json.dumps(value).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
-http.server.ThreadingHTTPServer(('127.0.0.1', PORT), NoCache).serve_forever()
+    def call_api(self, path):
+        # Other websites must not reach your data: the header forces a browser check they fail, and the Host test stops DNS tricks.
+        if self.headers.get('Host', '').rsplit(':', 1)[0] not in LOCAL or self.headers.get('X-Compass') != '1':
+            return self.answer(403, {'error': 'not allowed'})
+        body = None
+        if self.command == 'POST':
+            try:
+                size = int(self.headers.get('Content-Length', 0))
+                if not 0 < size <= 20000:
+                    raise ValueError
+                body = json.loads(self.rfile.read(size))
+            except ValueError:
+                return self.answer(400, {'error': 'bad request'})
+        self.answer(*api.handle(self.command, path, body))
+
+    def do_GET(self):
+        path = posixpath.normpath(urllib.parse.unquote(urllib.parse.urlsplit(self.path).path))
+        if path.startswith('/api/'):
+            return self.call_api(path)
+        super().do_GET()
+
+    def do_POST(self):
+        path = urllib.parse.urlsplit(self.path).path
+        return self.call_api(path) if path.startswith('/api/') else self.answer(404, {'error': 'unknown'})
+
+    def send_head(self):        # used for GET and HEAD: private folders and hidden files are never served, nor anything to a foreign address
+        if self.headers.get('Host', '').rsplit(':', 1)[0] not in LOCAL:
+            return self.send_error(403)
+        parts = os.path.relpath(self.translate_path(self.path), ROOT).split(os.sep)
+        if parts[0] in ('private', 'data') or any(p.startswith('.') and p != '.' for p in parts):
+            return self.send_error(404)
+        return super().send_head()
+
+    def log_message(self, *a):
+        pass
+
+
+if __name__ == '__main__':
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+    print(f'Compass: http://localhost:{port}   (Ctrl+C stops it)', flush=True)
+    try:
+        http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler).serve_forever()
+    except KeyboardInterrupt:
+        pass

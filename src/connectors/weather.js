@@ -1,10 +1,11 @@
 // Connector: weather, sunrise and sunset from Open-Meteo (free, no account). Only runs if you switch it on.
-// This file has the data (fetching, caching) and the Settings pane. The rail draws the widgets.
+// This file has the data (fetching, caching) and the Settings pane. features/conditions.js draws it.
 import { el, button, note, field, checkRow } from '../ui/dom.js';
 import { addForm } from '../ui/widgets.js';
 import { settings, saveSettings } from '../core/settings.js';
 import { readJSON, writeJSON } from '../core/storage.js';
 import { refresh } from '../core/router.js';
+import { arrive } from './place.js';
 
 const KEY = 'compass.weather';
 let wx = readJSON(KEY, null), busy = false, errAt = 0, err = '';
@@ -16,7 +17,6 @@ export const weatherReady = () => settings.weather.enabled && settings.weather.l
 const wxKey = () => `${settings.weather.lat},${settings.weather.lon},${settings.weather.units}`;
 const fresh = () => wx && wx.key === wxKey();
 export const weatherNow = () => (fresh() ? wx : null);       // the cached reading for the current place, or null
-export const weatherError = () => err;
 
 export function weatherText(c) {
   if (c === 0) return 'Clear'; if (c === 1) return 'Mostly clear'; if (c === 2) return 'Partly cloudy'; if (c === 3) return 'Overcast';
@@ -70,17 +70,22 @@ function pane(p) {
   const w = settings.weather, msg = note(lastMsg);
   msgEl = msg;
   const say = (t) => { lastMsg = t; if (msgEl) msgEl.textContent = t; };   // writes to the pane that is on screen now
-  const choose = (lat, lon, place) => { w.lat = lat; w.lon = lon; w.place = place; saveSettings(); fetchWeather(true); refresh(); };
+  const choose = (lat, lon, place) => { w.lat = lat; w.lon = lon; w.place = place; w.auto = false; saveSettings(); fetchWeather(true); refresh(); };
   p.append(checkRow('Turn on weather (sends a rounded location, about 10 km, and your IP address to open-meteo.com)', w.enabled,
     (v) => { w.enabled = v; saveSettings(); refresh(); if (v) fetchWeather(true); }));
-  p.append(note(w.lat != null ? `Location: ${w.place || 'Current location'} (${w.lat}, ${w.lon})` : 'Location: not set yet.'));
+  p.append(note(w.lat != null ? `Location: ${w.place || 'your location'} (${w.lat}, ${w.lon})` : 'Location: not set yet.'));
 
+  if (w.auto) {
+    const credit = note('With "Use my location", the helper on your computer asks OpenStreetMap for the name of the place, with your position rounded to about 100 m. Place names © '), a = el('a', null, 'OpenStreetMap contributors');
+    a.href = 'https://www.openstreetmap.org/copyright'; a.target = '_blank'; a.rel = 'noopener';
+    credit.append(a, '.'); p.append(credit);
+  }
   const controls = el('div', 'controls');
   controls.append(button('Use my location', () => {
     if (!navigator.geolocation) { say('This browser cannot share a location. Search your city below instead.'); return; }
     say('Asking the browser for your location… (allow it when asked)');
     navigator.geolocation.getCurrentPosition(
-      (pos) => { say(''); choose(Math.round(pos.coords.latitude * 10) / 10, Math.round(pos.coords.longitude * 10) / 10, 'Current location'); },
+      (pos) => { say(''); arrive(pos.coords); },
       (e) => say(locationProblem(e)), { timeout: 20000, maximumAge: 10 * 60 * 1000 });
   }));
   p.append(controls);

@@ -42,12 +42,12 @@ export function openEdit(id) {
   editingId = id;
   $('e-title').value = t.title; $('e-due').value = t.due || '';
   $('e-notes').value = t.notes || ''; $('e-done').checked = t.done;
-  fillGoalSelect(t.goalId || ''); fillRepeat(t.repeat);
+  fillGoals($('e-goal'), t.goalId || ''); fillRepeat(t.repeat);
   dlg.showModal();
 }
 
-function fillGoalSelect(selected) {
-  const sel = $('e-goal');
+// The goal menu, also used by the + in the corner.
+export function fillGoals(sel, selected) {
   sel.replaceChildren(new Option('(no goal)', ''));
   state.goals.forEach((g) => {
     const d = directionById(g.directionId);
@@ -56,17 +56,18 @@ function fillGoalSelect(selected) {
   sel.append(new Option('+ New goal…', '__new'));
   sel.value = selected;
 }
+export function askNewGoal(sel) {
+  if (sel.value !== '__new') return;
+  const name = (prompt('Name of the new goal:') || '').trim();
+  if (!name) { fillGoals(sel, ''); return; }
+  const known = state.directions.map((d) => d.name).join(', ') || 'none yet';
+  const dname = (prompt(`Which direction is it part of?\nExisting: ${known}`) || '').trim();
+  fillGoals(sel, createGoal(name, dname).id);
+}
 
 export function initEditDialog() {
   $('e-repeat').onchange = () => { $('e-every').hidden = $('e-repeat').value !== 'every'; };
-  $('e-goal').onchange = () => {
-    if ($('e-goal').value !== '__new') return;
-    const name = (prompt('Name of the new goal:') || '').trim();
-    if (!name) return fillGoalSelect('');
-    const known = state.directions.map((d) => d.name).join(', ') || 'none yet';
-    const dname = (prompt(`Which direction is it part of?\nExisting: ${known}`) || '').trim();
-    fillGoalSelect(createGoal(name, dname).id);
-  };
+  $('e-goal').onchange = () => askNewGoal($('e-goal'));
   $('e-cancel').onclick = () => dlg.close();
   $('e-today').onclick = () => { $('e-due').value = todayStr(); };
   $('e-delete').onclick = () => {

@@ -8,68 +8,134 @@
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
+    <symbol id="i-light" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/></symbol>
+    <symbol id="i-dark" viewBox="0 0 24 24"><path d="M19 14A8 8 0 0 1 10 5a8 8 0 1 0 9 9z"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.500 1.500A3.300 3.300 0 0 0 7 18z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></symbol>
+    <symbol id="i-tick" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+    <symbol id="i-feel1" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7.500 10.500l2.500-1M16.500 10.500l-2.500-1M8.500 16.500c2-2.500 5-2.500 7 0"/></symbol>
+    <symbol id="i-feel2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7.500 10.500h2.500M14 10.500h2.500M9 16c2-1.200 4-1.200 6 0"/></symbol>
+    <symbol id="i-feel3" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.700 9.500v1.200M15.300 9.500v1.200M9 15.200h6"/></symbol>
+    <symbol id="i-feel4" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.700 9.500v1.200M15.300 9.500v1.200M9 14.800c2 1.300 4 1.300 6 0"/></symbol>
+    <symbol id="i-feel5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7.500 10.700c.7-1.200 1.800-1.200 2.500 0M14 10.700c.7-1.200 1.800-1.200 2.500 0M8.300 14c2 3 5.400 3 7.400 0"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2.500 1.500-4 2.500-5.500C9.500 10 10 11 11 11.500 12.500 9 12 6 12 3z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2c0 3.500-2.500 6.500-8.500 11z"/></symbol>
+    <symbol id="i-steps" viewBox="0 0 24 24"><ellipse cx="8" cy="8" rx="2.600" ry="4"/><path d="M6.200 14.500h3.600v1.200a1.800 1.800 0 0 1-3.600 0z"/><ellipse cx="16" cy="11" rx="2.600" ry="4"/><path d="M14.200 17.500h3.600v1.200a1.800 1.800 0 0 1-3.600 0z"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 10c3-4 6-4 9 0s6 4 9 0M3 16c3-4 6-4 9 0s6 4 9 0"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.500c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11z"/></symbol>
+    <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 9h11a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.500 2.500 0 1 1-2.500 2.500M3 17h7a2 2 0 1 1-2 2"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 4v16M8 20h8M5 7h14M5 7l-2.500 6a2.700 2.700 0 0 0 5 0zM19 7l-2.500 6a2.700 2.700 0 0 0 5 0z"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></symbol>
+  </svg>
+  <svg id="scene" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky-fill" x1="0" y1="0" x2="0" y2="1"><stop id="sky-top"/><stop id="sky-low" offset=".72"/></linearGradient>
+      <radialGradient id="halo"><stop class="glow" stop-opacity=".55"/><stop class="glow" offset="1" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#sky-fill)"/>
+    <g id="stars" fill="#fff"></g>
+    <g id="sun"><circle r="110" fill="url(#halo)"/><circle class="orb" r="32"/></g>
+    <g id="moon"><circle r="80" fill="url(#halo)" opacity=".5"/><circle class="shade" r="26"/><path class="orb" id="moon-lit"/></g>
+    <svg viewBox="0 0 1200 700" preserveAspectRatio="none" width="100%" height="100%">
+      <path id="hill-far" d="M0 490 C160 430 280 462 420 448 S690 392 850 436 1080 462 1200 418V700H0Z"/>
+      <path id="hill-near" d="M0 585 C220 535 360 568 560 555 S880 500 1200 560V700H0Z"/>
+    </svg>
+  </svg>
   <header class="top">
-    <div class="brandwrap">
-      <button id="brand" aria-haspopup="true" aria-expanded="false">Compass ▾</button>
-      <nav id="menu" hidden>
-        <button data-go="calendar">Calendar</button>
-        <button data-go="today">Now</button>
-        <button data-go="daily">Daily data</button>
-        <button data-go="directions">Directions &amp; goals</button>
-        <button data-go="tasks">All tasks</button>
-        <button data-go="settings">Settings</button>
-      </nav>
-    </div>
-    <button id="btn-exit" hidden title="Back to Now (Esc)">← Now</button>
-    <form id="capture" autocomplete="off">
-      <input id="capture-input" type="text" placeholder="What's on your mind? Press Enter to save" aria-label="Capture a task" autofocus>
-    </form>
-    <div class="actions">
-      <button id="btn-theme" title="Dark / light" aria-label="Toggle dark mode">◐</button>
-      <button id="btn-full" title="Full screen" aria-label="Toggle full screen">⛶</button>
+    <button id="brand" data-go="today">Compass</button>
+    <nav id="nav" aria-label="Pages">
+      <button data-go="today">Today</button>
+      <button data-go="tasks">Tasks</button>
+      <button data-go="calendar">Calendar</button>
+      <button data-go="journal">Journal</button>
+      <button data-go="daily">Daily data</button>
+    </nav>
+    <div class="tools">
       <button id="sync-chip" class="chip" hidden></button>
-      <button id="btn-export" title="Download a backup">Export</button>
-      <button id="btn-import" title="Load a backup">Import</button>
-      <input id="file-import" type="file" accept="application/json" hidden>
+      <button id="btn-theme" title="Light or dark" aria-label="Light or dark" aria-haspopup="menu" aria-expanded="false"></button>
+      <button id="btn-full" title="Full screen" aria-label="Full screen"><svg class="i" aria-hidden="true"><use href="#i-full"/></svg></button>
+      <button data-go="settings" title="Settings" aria-label="Settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg></button>
+      <div id="look-menu" role="menu" aria-label="Light or dark" hidden></div>
     </div>
   </header>
 
   <div id="banner" class="banner" hidden></div>
   <main>
-    <aside class="side" id="side-left">
-      <button class="collapse" data-panel="left" data-open="0" title="Hide this panel" aria-label="Hide left panel">&#x2039;</button>
-      <div class="strip"><button type="button" data-panel="left" data-open="1" title="Focus" aria-label="Open the Focus panel">&#x23F1;<small id="strip-time"></small></button></div>
-      <section id="pomo">
-        <h2 id="pomo-mode">Focus</h2>
-        <div id="pomo-time" aria-live="off">25:00</div>
-        <select id="pomo-task" aria-label="Task to focus on"></select>
-        <div class="pomo-btns">
-          <button id="pomo-start" class="primary">Start</button>
-          <button id="pomo-reset" title="Stop and save the minutes you focused">Stop</button>
-          <button id="pomo-skip" title="Switch between focus and break">Skip</button>
-        </div>
-        <div class="music">
-          <select id="music" aria-label="Focus music">
-            <option value="off">Music: off</option>
-            <option value="brown">Brown noise (deep, steady)</option>
-            <option value="pink">Pink noise (softer, airy)</option>
-            <option value="rain">Rain (steady rainfall)</option>
-            </select>
-          <input id="vol" type="range" min="0" max="1" step="0.05" value="0.5" aria-label="Volume">
-          <label class="check"><input id="music-focus" type="checkbox" checked> only while focusing</label>
-        </div>
-        <p id="pomo-stats" class="muted"></p>
-      </section>
+    <aside class="bar-side" id="bar-left" aria-label="Focus">
+      <div class="strip"><button data-bar="left" title="Focus" aria-label="Open Focus"><svg class="i" aria-hidden="true"><use href="#i-timer"/></svg><small id="strip-time"></small></button></div>
+      <div class="full">
+        <div class="bhead"><span id="pomo-mode">Focus</span><button class="flat" data-bar="left" title="Hide" aria-label="Hide Focus"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button></div>
+        <section id="pomo" class="dcard">
+          <div id="pomo-time" aria-live="off">25:00</div>
+          <select id="pomo-task" aria-label="Task to focus on"></select>
+          <div class="pomo-btns">
+            <button id="pomo-start" class="primary">Start</button>
+            <button id="pomo-reset" title="Stop and save the minutes you focused">Stop</button>
+            <button id="pomo-skip" title="Switch between focus and break">Break</button>
+          </div>
+          <p id="pomo-stats" class="k"></p>
+        </section>
+        <section class="dcard music">
+          <span class="k">Sound</span>
+          <div id="sounds" role="group" aria-label="Sound">
+            <button data-sound="off" aria-pressed="true">Off</button>
+            <button data-sound="brown" aria-pressed="false" title="Deep, steady">Brown</button>
+            <button data-sound="pink" aria-pressed="false" title="Softer, airy">Pink</button>
+            <button data-sound="rain" aria-pressed="false" title="Steady rainfall">Rain</button>
+          </div>
+          <label class="k" for="vol">Volume</label>
+          <input id="vol" type="range" min="0" max="1" step="0.05" value="0.5">
+          <label class="check"><input id="music-focus" type="checkbox" checked> Only while focusing</label>
+        </section>
+      </div>
     </aside>
     <section class="cal view" id="view-calendar"><div id="calendar"></div></section>
     <section class="page view" id="view-today" hidden></section>
     <section class="page view" id="view-daily" hidden></section>
-    <section class="page view" id="view-directions" hidden></section>
     <section class="page view" id="view-tasks" hidden></section>
-    <section class="page view" id="view-focus" hidden></section>
+    <section class="page view" id="view-journal" hidden></section>
     <section class="page view" id="view-settings" hidden></section>
-    <aside class="rail" id="side-right" aria-label="Conditions"></aside>
+    <aside class="bar-side" id="bar-right" aria-label="Your day">
+      <div class="strip" id="day-strip"><button data-bar="right" title="Your day" aria-label="Open Your day"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button></div>
+      <div class="full">
+        <div class="bhead"><button class="flat" data-bar="right" title="Hide" aria-label="Hide Your day"><svg class="i" aria-hidden="true"><use href="#i-right"/></svg></button><span>Your day</span></div>
+        <div id="day-cards"></div>
+        <div class="dcard feelcard" id="checkin" hidden>
+          <div class="pair k"><span>How do you feel?</span><span id="feel-word"></span></div>
+          <div id="feel-faces" role="group" aria-label="How do you feel?"></div>
+          <textarea id="feel" class="feel" rows="1" maxlength="200" placeholder="A few words, if you like" aria-label="A few words about how you feel" hidden></textarea>
+        </div>
+      </div>
+    </aside>
   </main>
+
+  <div id="add">
+    <div id="add-menu"></div>
+    <button id="btn-add" title="Add" aria-label="Add a to-do, or write in the journal" aria-expanded="false" aria-controls="add-menu"></button>
+  </div>
+  <dialog id="quick" class="calm" aria-label="Add a to-do">
+    <div class="qhead"><span>Add a to-do</span><button type="button" class="icon qclose" title="Close" aria-label="Close">✕</button></div>
+    <form id="q-todo">
+      <input id="q-title" maxlength="200" placeholder="One thing to do" aria-label="One thing to do" autocomplete="off">
+      <div class="qfoot"><div id="q-when" class="seg views" role="group" aria-label="When"></div><select id="q-goal" aria-label="Goal"></select><button type="submit" class="primary">Add</button></div>
+    </form>
+  </dialog>
+  <dialog id="write" class="calm" aria-label="Journal">
+    <div class="qhead"><span>Journal</span><button type="button" class="icon qclose" title="Close" aria-label="Close">✕</button></div>
+    <form id="q-mind">
+      <textarea id="q-text" placeholder="Write freely. # heading, - list, - [ ] checkbox, **bold** and links work." aria-label="What is on your mind"></textarea>
+      <div id="q-read" hidden></div>
+      <div class="qfoot"><button type="button" id="q-look">Read</button><button type="submit" class="primary" title="Ctrl + Enter">Save</button></div>
+    </form>
+  </dialog>
 
   <dialog id="edit">
     <form method="dialog" id="edit-form">

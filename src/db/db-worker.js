@@ -21,6 +21,16 @@ const MIGRATIONS = [
   `ALTER TABLE tasks ADD COLUMN starred INTEGER NOT NULL DEFAULT 0;`,
   // 3: repeat rule of a task (text such as 'daily'). Empty for ordinary tasks and for older sync files.
   `ALTER TABLE tasks ADD COLUMN repeat_rule TEXT;`,
+  // 4: your own order for today's tasks (lower = more important), and a remark about how you feel.
+  `ALTER TABLE tasks ADD COLUMN rank REAL; ALTER TABLE days ADD COLUMN note TEXT;`,
+  // 5: the journal: any number of entries a day, each with its time, how you felt (1 to 5), your words, and the Body Battery at that moment.
+  // What was in days.mood and days.note is copied in (same id on every device, so nothing doubles); those two columns are no longer used.
+  `CREATE TABLE journal (id TEXT PRIMARY KEY, at TEXT NOT NULL, date TEXT NOT NULL, mood INTEGER, note TEXT, battery INTEGER, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0);
+   CREATE INDEX journal_date ON journal(date);
+   INSERT INTO journal (id, at, date, mood, note, updated_at) SELECT 'day-' || date, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at / 1000.0, 'unixepoch'), date, mood, note, updated_at
+     FROM days WHERE deleted = 0 AND (mood IS NOT NULL OR note IS NOT NULL);`,
+  // 6: topics of a journal entry, with commas. NULL = not sorted yet; '' = you said it has none.
+  `ALTER TABLE journal ADD COLUMN topics TEXT;`,
 ];
 
 // How each table maps between app objects and rows. key = primary key column.
@@ -28,11 +38,12 @@ const TABLES = {
   directions: { key: 'id', cols: ['id', 'name'], fromRow: (r) => ({ id: r.id, name: r.name }), toRow: (o) => [o.id, o.name] },
   goals: { key: 'id', cols: ['id', 'name', 'direction_id'], fromRow: (r) => ({ id: r.id, name: r.name, directionId: r.direction_id }), toRow: (o) => [o.id, o.name, o.directionId ?? null] },
   tasks: {
-    key: 'id', cols: ['id', 'title', 'notes', 'due', 'goal_id', 'done', 'completed_at', 'created', 'starred', 'repeat_rule'],
-    fromRow: (r) => ({ id: r.id, title: r.title, notes: r.notes, due: r.due, goalId: r.goal_id, done: !!r.done, completedAt: r.completed_at, created: r.created, starred: !!r.starred, repeat: r.repeat_rule }),
-    toRow: (o) => [o.id, o.title, o.notes || '', o.due ?? null, o.goalId ?? null, o.done ? 1 : 0, o.completedAt ?? null, o.created ?? null, o.starred ? 1 : 0, o.repeat ?? null],
+    key: 'id', cols: ['id', 'title', 'notes', 'due', 'goal_id', 'done', 'completed_at', 'created', 'starred', 'repeat_rule', 'rank'],
+    fromRow: (r) => ({ id: r.id, title: r.title, notes: r.notes, due: r.due, goalId: r.goal_id, done: !!r.done, completedAt: r.completed_at, created: r.created, starred: !!r.starred, repeat: r.repeat_rule, rank: r.rank }),
+    toRow: (o) => [o.id, o.title, o.notes || '', o.due ?? null, o.goalId ?? null, o.done ? 1 : 0, o.completedAt ?? null, o.created ?? null, o.starred ? 1 : 0, o.repeat ?? null, o.rank ?? null],
   },
-  days: { key: 'date', cols: ['date', 'sleep', 'quality', 'mood'], fromRow: (r) => ({ date: r.date, sleep: r.sleep, quality: r.quality, mood: r.mood }), toRow: (o) => [o.date, o.sleep ?? null, o.quality ?? null, o.mood ?? null] },
+  days: { key: 'date', cols: ['date', 'sleep', 'quality', 'mood', 'note'], fromRow: (r) => ({ date: r.date, sleep: r.sleep, quality: r.quality, mood: r.mood, note: r.note }), toRow: (o) => [o.date, o.sleep ?? null, o.quality ?? null, o.mood ?? null, o.note ?? null] },
+  journal: { key: 'id', cols: ['id', 'at', 'date', 'mood', 'note', 'battery', 'topics'], fromRow: (r) => ({ id: r.id, at: r.at, date: r.date, mood: r.mood, note: r.note, battery: r.battery, topics: r.topics }), toRow: (o) => [o.id, o.at, o.date, o.mood ?? null, o.note ?? null, o.battery ?? null, o.topics ?? null] },
   sessions: { key: 'at', cols: ['at', 'date', 'minutes', 'task'], fromRow: (r) => ({ at: r.at, date: r.date, minutes: r.minutes, task: r.task }), toRow: (o) => [o.at, o.date, o.minutes, o.task ?? null] },
 };
 
@@ -57,6 +68,7 @@ function loadAll() {
   for (const [name, t] of Object.entries(TABLES)) {
     out[name] = db.selectObjects(`SELECT * FROM ${name} WHERE deleted = 0 ORDER BY rowid`).map(t.fromRow);
   }
+  out.metrics = db.selectObjects('SELECT date, metric, source, value FROM metrics');
   out.meta = Object.fromEntries(db.selectArrays('SELECT key, value FROM meta'));
   return out;
 }
@@ -81,8 +93,21 @@ function commit(changes, meta) {
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
+// Numbers from devices (Garmin, Withings). Only rows whose value really changed are written, so an unchanged refresh causes no sync.
+function putMetrics(rows) {
+  db.exec('BEGIN');
+  try {
+    const put = db.prepare(`INSERT INTO metrics (date, metric, source, value, updated_at) VALUES (?,?,?,?,?)
+      ON CONFLICT(date, metric, source) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at WHERE value <> excluded.value`);
+    let changed = 0;
+    try { for (const r of rows) { put.bind([r.date, r.metric, r.source, r.value, Date.now()]).stepReset(); changed += db.changes(); } } finally { put.finalize(); }
+    db.exec('COMMIT');
+    return { changed, metrics: loadAll().metrics };
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
 // ---- sync support: every row, including tombstones, so another device can merge ----
-const SYNC_TABLES = ['directions', 'goals', 'tasks', 'days', 'sessions', 'metrics'];
+const SYNC_TABLES = ['directions', 'goals', 'tasks', 'days', 'journal', 'sessions', 'metrics'];
 function dump() { return Object.fromEntries(SYNC_TABLES.map((t) => [t, db.selectObjects(`SELECT * FROM ${t}`)])); }
 // Newer row wins (by updated_at). Column and table names come from our own schema, never from the incoming data.
 function merge(remote) {
@@ -119,6 +144,7 @@ function merge(remote) {
 
 const ops = {
   dump() { return dump(); },
+  putMetrics(rows) { return putMetrics(rows); },
   merge(remote) { return merge(remote); },
   async init() { const info = await open(); return { info, data: loadAll() }; },
   commit({ changes, meta }) { commit(changes, meta); return true; },

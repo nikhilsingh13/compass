@@ -1,4 +1,4 @@
-// The focus timer in the left panel (pomodoro): focus, break, long break, with a beep and a notification.
+// The focus timer (pomodoro), shown in the left bar: focus, break, long break, with a beep and a notification.
 // Every minute you focus counts: stopping early, skipping, or switching task saves the minutes so far.
 // The timer is remembered in the browser, so a reload (or the phone closing the tab) does not lose it.
 import { $ } from '../../ui/dom.js';
@@ -24,7 +24,7 @@ const secondsLeft = () => (pomo.running ? Math.max(0, Math.ceil((pomo.endAt - Da
 const focusedMs = () => pomo.spent + (isFocusing() ? Date.now() - pomo.runAt : 0);
 function modeLen() { return (pomo.mode === 'focus' ? LEN.focus : pomo.done % CFG.every === 0 && pomo.done ? LEN.long : LEN.short) * 60; }
 
-// What the Now page needs to know: which task, running or paused, minutes focused so far.
+// What the Today page needs to know: which task, running or paused, minutes focused so far.
 export function focusStatus() {
   const minutes = Math.floor(focusedMs() / 60000);
   return { task: pomo.task, focusing: isFocusing(), paused: !pomo.running && pomo.mode === 'focus' && pomo.spent > 0, minutes };
@@ -32,20 +32,20 @@ export function focusStatus() {
 
 function draw() {
   const s = secondsLeft();
-  $('pomo-time').textContent = mmss(s);
-  $('strip-time').textContent = pomo.running ? mmss(s) : '';
+  $('pomo-time').textContent = $('strip-time').textContent = mmss(s);
   $('pomo-mode').textContent = pomo.mode === 'focus' ? 'Focus' : 'Break';
   $('pomo').classList.toggle('on-break', pomo.mode !== 'focus');
+  $('pomo-skip').textContent = pomo.mode === 'focus' ? 'Break' : 'Focus';
   $('pomo-start').textContent = pomo.running ? 'Pause' : 'Start';
   document.title = pomo.running ? `${mmss(s)} · Compass` : 'Compass';
   const mine = state.sessions.filter((x) => x.date === todayStr());
   $('pomo-stats').textContent = mine.length
     ? `Today: ${mine.length}/${CFG.daily} sessions, ${mine.reduce((a, x) => a + x.minutes, 0)} min focused`
-    : `No focus sessions yet today (goal: ${CFG.daily}).`;
+    : `Goal today: ${CFG.daily} sessions`;
   const m = Math.floor(focusedMs() / 60000);
   if (m !== lastMinute) { lastMinute = m; listeners.forEach((fn) => fn()); }
 }
-// After any change: remember it, redraw, tell the Now page.
+// After any change: remember it, redraw, tell the Today page.
 const changed = () => { save(); draw(); listeners.forEach((fn) => fn()); syncMusic(isFocusing()); };
 
 function halt() {
@@ -66,7 +66,7 @@ function fillTasks() {
   const list = state.tasks.filter((t) => !t.done && t.due && t.due <= today);
   const cur = byId(pomo.task);
   if (cur && !list.includes(cur)) list.unshift(cur);
-  sel.replaceChildren(new Option('Focus on: (any task)', ''));
+  sel.replaceChildren(new Option('Any task', ''));
   list.forEach((t) => sel.append(new Option(t.title.slice(0, 60), t.id)));
   sel.value = cur ? cur.id : '';
 }
@@ -131,10 +131,12 @@ export function initTimer() {
 }
 
 export function refreshTimer() { fillTasks(); draw(); }
-// "Focus on this" from the Now page: always a focus session (never a break), on this task.
-export function focusOn(taskId) {
+// "Start" on the Today page: always a focus session (never a break), on this task.
+// minutes: a length for this session only (from the advice), when nothing is under way yet.
+export function focusOn(taskId, minutes) {
   setTask(taskId);
   if (pomo.mode !== 'focus') { halt(); pomo.mode = 'focus'; pomo.left = modeLen(); }
+  if (minutes && !pomo.running && !pomo.spent) pomo.left = minutes * 60;
   fillTasks();
   if (!pomo.running) start(); else changed();
 }

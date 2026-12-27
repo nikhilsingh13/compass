@@ -1,11 +1,11 @@
-// User preferences (what the Now page shows, weather options). Small, so they live in localStorage.
+// User preferences (what the Today page shows, weather options). Small, so they live in localStorage.
 import { readJSON, writeJSON } from './storage.js';
 
 const KEY = 'compass.settings';
 const DEFAULTS = {
-  now: { next: true, weather: true, daylight: true, sleep: true },
+  now: { ai: true, mail: true, weather: true, daylight: true, sleep: true },
   manual: { quality: true, mood: true },
-  weather: { enabled: false, lat: null, lon: null, place: '', units: 'C' },
+  weather: { enabled: false, lat: null, lon: null, place: '', auto: false, units: 'C' },
 };
 
 export const settings = structuredClone(DEFAULTS);

@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8"><title>Compass brief tests</title>
+<body style="font:14px monospace;background:#111;color:#ddd;padding:1rem"><pre id="out">running…</pre>
+<script type="module">
+import { usualMinutes, todayOrder, browseOrder, taskCounts, dayFacts, splitText, finishedPerDay, cleanTopics } from '../src/core/brief.js';
+import { markdown, plain } from '../src/core/markdown.js';
+const out = []; let bad = 0;
+const is = (got, want, name) => { const good = got === want; out.push((good ? 'PASS ' : 'FAIL ') + name + (good ? '' : ` (got ${got}, want ${want})`)); if (!good) bad++; };
+const today = '2026-12-22';
+const S = (task, date, minutes) => ({ task, date, minutes });
+const T = (id, extra = {}) => ({ id, title: id, done: false, due: today, created: '2026-01-01', ...extra });
+const order = (...tasks) => todayOrder(tasks, today).map((t) => t.id).join(' ');
+
+is(usualMinutes('a', []), null, 'no sessions: no time is claimed');
+is(usualMinutes('a', [S('a', '1', 10), S('a', '1', 10), S('a', '2', 10), S('b', '2', 90)]), 15, 'average per day, this task only');
+is(order(T('plain'), T('star', { starred: true }), T('second', { rank: -1 }), T('first', { rank: -2 })), 'first second star plain', 'your order, then stars');
+is(order(T('now'), T('late', { due: '2026-12-01' })), 'late now', 'without an order: most overdue first');
+is(order(T('done', { done: true }), T('future', { due: '2027-01-01' }), T('loose', { due: null })), '', 'done, future and undated tasks are not today');
+is(browseOrder([T('loose', { due: null }), T('next', { due: '2027-01-02' }), T('soon', { due: '2026-12-23' }), T('done', { done: true }), T('now'), T('late', { due: '2026-12-01' }), T('star', { due: null, starred: true })], today).map((t) => t.id).join(' '),
+  'late now soon next star loose', 'the arrows: today, planned days, then no date');
+const at = (h, d = 22) => new Date(2026, 11, d, h).toISOString();
+is(JSON.stringify(taskCounts([T('a'), T('b', { due: null }), T('c', { done: true, completedAt: at(0) }), T('d', { done: true, completedAt: at(23) }), T('e', { done: true, completedAt: at(23, 21) }), T('f', { done: true })], today)),
+  '{"open":2,"finished":2}', 'open tasks in total, finished only today, by your own clock');
+is(dayFacts({}), '', 'nothing known: no facts');
+is(dayFacts({ hours: 0, score: 0 }), 'Slept 0 hours. Sleep score 0 of 100', 'zero counts as known');
+is(finishedPerDay([{ done: true, completedAt: new Date(2026, 0, 2, 0, 30).toISOString() }, { done: true, completedAt: new Date(2026, 0, 1, 23, 30).toISOString() }, { done: true, completedAt: null }, { done: false }], ['2025-12-31', '2026-01-01', '2026-01-02']).join(), '0,1,1', 'finished per day, by your own clock');
+// Markdown: the page is built from text, so nothing in it can run
+const md = (t) => markdown(t).innerHTML;
+is(md('# Day\n\nA **good** *calm* `x*y*z` ~~bad~~ day\nsecond line'), '<h3>Day</h3><p>A <strong>good</strong> <em>calm</em> <code>x*y*z</code> <s>bad</s> day\nsecond line</p>', 'headings, bold, italic, code, strike');
+is(md('- a\n  - b\n- c\n\n3. x\n4) y'), '<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul><ol start="3"><li>x</li><li>y</li></ol>', 'lists, also nested and numbered');
+is([...markdown('- [ ] milk\n- [x] bread').querySelectorAll('input')].map((i) => `${i.checked} ${i.disabled}`).join(), 'false true,true true', 'checkboxes');
+is(md('> quiet\n> water\n\n---\n```\n# not a heading\n```'), '<blockquote>quiet\nwater</blockquote><hr><pre><code># not a heading</code></pre>', 'quote, rule, code');
+is([...markdown('[site](https://example.org/a) https://example.org/b. [bad](javascript:alert(1))').querySelectorAll('a')].map((x) => `${x.href} ${x.rel}`).join(), 'https://example.org/a noopener noreferrer,https://example.org/b noopener noreferrer', 'only web and mail links');
+is(markdown('<img src=x onerror=alert(1)> [<b>x</b>](https://example.org)').querySelector('img, b'), null, 'HTML stays text');
+is(md('snake_case_name 2 * 3 * 4 **open'), '<p>snake_case_name 2 * 3 * 4 **open</p>', 'ordinary text is left alone');
+is(plain('# Day\n- [ ] buy **milk**\n> [site](https://example.org)\n```\nx\n```'), 'Day\nbuy milk\nsite\nx', 'plain words');
+{ const t = performance.now(); ['*a '.repeat(6600), '**'.repeat(10000), '_'.repeat(20000), '[a'.repeat(10000), '`'.repeat(19999), '# ' + ' '.repeat(20000) + '# a'].forEach(markdown); is(performance.now() - t < 3000, true, `long strange text does not freeze the page (${Math.round(performance.now() - t)} ms)`); }
+is(cleanTopics([' family ', 'Family', 'a,b', 'x', 'y']).join('|'), 'Family|A b|X', 'topics: short, once, at most three');
+is(dayFacts({ mood: 1 }) + '|' + dayFacts({ mood: null }), 'They feel heavy|', 'the face you pressed is a fact');
+is(dayFacts({ hours: 7, quality: 2, note: 'heavy head' }), 'Slept 7 hours. They say: heavy head', 'measured sleep wins over the 1 to 5 score');
+const split = (t) => splitText(t).map((x) => x.title).join(' | ');
+is(split('call plumber, buy milk + eggs\n- pay the bill and then rest'), 'Call plumber | Buy milk | Eggs | Pay the bill | Rest', 'simple splitting without a model');
+is(split('- [ ] Fix door\n- [x] Paint wall\n1. Mow lawn\n* 3 lamps'), 'Fix door | Paint wall | Mow lawn | 3 lamps', 'list marks are removed, a number that belongs to the task stays');
+is(split('x-ray appointment\nxylophone'), 'X-ray appointment | Xylophone', 'words starting with x stay whole');
+is(split(' \n,,'), '', 'nothing written: nothing added');
+const final = out.join('\n') + '\n' + (bad ? 'SOME TESTS FAILED' : 'ALL PASSED') + '\n';
+document.getElementById('out').textContent = final; document.title = bad ? 'FAIL' : 'PASS';
+fetch('/__report?name=brief', { method: 'POST', body: final }).catch(() => {});
+</script>

@@ -19,5 +19,10 @@ export function initSyncChip() {
     if (getState() === 'needs-signin') signIn().catch(() => {});
     else openSettings('google');
   };
-  window.addEventListener('compass-sync-state', draw);
+  // A sync in the background takes a moment: only say "Syncing…" when it lasts, so the chip does not flicker.
+  let slow = null;
+  window.addEventListener('compass-sync-state', () => {
+    clearTimeout(slow);
+    if (getState() === 'syncing') slow = setTimeout(draw, 2000); else draw();
+  });
 }

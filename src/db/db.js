@@ -3,9 +3,9 @@
 // Announces `compass-saved` on window after every successful save (sync listens), `compass-save-error` on failure.
 import { readJSON } from '../core/storage.js';
 
-const TABLES = ['tasks', 'directions', 'goals', 'days', 'sessions'];
-const KEYS = { tasks: 'id', directions: 'id', goals: 'id', days: 'date', sessions: 'at' };
-const LEGACY = { tasks: 'compass.v1', tree: 'compass.tree.v1', days: 'compass.days', sessions: 'compass.sessions' };
+const TABLES = ['tasks', 'directions', 'goals', 'days', 'journal', 'sessions'];
+const KEYS = { tasks: 'id', directions: 'id', goals: 'id', days: 'date', journal: 'id', sessions: 'at' };
+const LEGACY = { tasks: 'compass.v1', tree: 'compass.tree.v1', days: 'compass.days', journal: 'compass.journal', sessions: 'compass.sessions' };
 let worker, nextId = 1, mode = 'local', problem = '';
 const pending = new Map();
 let known = {};          // table -> Map(key -> JSON signature) of what is already stored
@@ -15,12 +15,15 @@ const call = (op, payload) => new Promise((resolve, reject) => {
   const id = nextId++; pending.set(id, { resolve, reject }); worker.postMessage({ id, op, payload });
 });
 
+// Before there was a journal, a day held one mood and one remark. The id is the same everywhere, so nothing doubles.
+export const fromDays = (days) => Object.entries(days).filter(([, v]) => v && (v.mood || v.note)).map(([date, v]) => ({ id: 'day-' + date, at: date + 'T12:00:00.000Z', date, mood: v.mood ?? null, note: v.note ?? null, battery: null }));
+
 function legacyData() {
   const tree = readJSON(LEGACY.tree, {});
   const days = readJSON(LEGACY.days, {});
   return {
     tasks: readJSON(LEGACY.tasks, []), directions: tree.directions || [], goals: tree.goals || [],
-    days: Object.entries(days).map(([date, v]) => ({ date, ...v })), sessions: readJSON(LEGACY.sessions, []),
+    days: Object.entries(days).map(([date, v]) => ({ date, ...v })), journal: readJSON(LEGACY.journal, null) || fromDays(days), sessions: readJSON(LEGACY.sessions, []),
   };
 }
 const remember = (data) => { known = {}; for (const t of TABLES) known[t] = new Map((data[t] || []).map((o) => [o[KEYS[t]], JSON.stringify(o)])); };
@@ -73,6 +76,7 @@ function commit(state) {
       localStorage.setItem(LEGACY.tasks, JSON.stringify(state.tasks));
       localStorage.setItem(LEGACY.tree, JSON.stringify({ directions: state.directions, goals: state.goals }));
       localStorage.setItem(LEGACY.days, JSON.stringify(Object.fromEntries((state.days || []).map(({ date, ...v }) => [date, v]))));
+      localStorage.setItem(LEGACY.journal, JSON.stringify(state.journal || []));
       localStorage.setItem(LEGACY.sessions, JSON.stringify(state.sessions));
     }
     for (const [t, c] of Object.entries(changes)) { for (const o of c.put) known[t].set(o[KEYS[t]], JSON.stringify(o)); for (const k of c.del) known[t].delete(k); }
@@ -81,7 +85,15 @@ function commit(state) {
   return queue;
 }
 
+// Device numbers. Returns { changed, metrics }; null when there is no database to keep them in.
+const putMetrics = (rows) => (queue = queue.then(async () => {
+  if (mode !== 'sqlite') return null;
+  const r = await call('putMetrics', rows);
+  if (r.changed) window.dispatchEvent(new Event('compass-saved'));
+  return r;
+}).catch((err) => { console.error('Compass could not save device numbers', err); return null; }));
+
 // Sync helpers: dump everything, or merge rows from another device (returns the fresh data).
 const dump = () => queue.then(() => { if (mode !== 'sqlite') throw new Error('sync needs the database'); return call('dump'); });
 const merge = (remote) => (queue = queue.then(async () => { const r = await call('merge', remote); remember(r.data); return r; }));
-export const db = { open, commit, dump, merge, exportFile: () => call('export') };
+export const db = { open, commit, putMetrics, dump, merge, exportFile: () => call('export') };

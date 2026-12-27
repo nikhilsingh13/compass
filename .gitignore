@@ -8,6 +8,16 @@ compass-backup-*.json
 *.gpx
 *.tcx
 *.csv
+*.xlsx
+*.ics
+*.eml
+*.mbox
+*.tar.gz
+*.bak
+Screenshot*
+# Loose notes (licence texts of third-party files stay)
+*.txt
+!vendor/**/*.txt
 garmin-export/
 exports/
 # Convention: anything private goes in one of these folders
@@ -17,6 +27,10 @@ data/
 *.sqlite
 *.sqlite3
 *.db
+*.sqlite-wal
+*.sqlite-shm
+*.db-wal
+*.db-shm
 
 # ---- Secrets and keys ----
 .env
@@ -44,6 +58,7 @@ google-services.json
 
 # ---- Tooling, editors, build output ----
 node_modules/
+__pycache__/
 dist/
 build/
 .vscode/

@@ -1,24 +1,14 @@
-// The "Compass ▾" menu, the "← Now" button and the Escape key.
+// The page links (top on a computer, bottom on a phone) and the Escape key.
 import { $ } from '../ui/dom.js';
 import { go, currentPage, onNavigate } from '../core/router.js';
-import { isEditOpen } from '../ui/edit-dialog.js';
-
-function closeMenu() { $('menu').hidden = true; $('brand').setAttribute('aria-expanded', 'false'); }
 
 export function initNavMenu() {
-  $('brand').onclick = (e) => {
-    e.stopPropagation();
-    const open = $('menu').hidden;
-    $('menu').hidden = !open; $('brand').setAttribute('aria-expanded', String(open));
-  };
-  $('menu').querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => go(b.dataset.go); });
-  $('btn-exit').onclick = () => go('today');
-  document.addEventListener('click', (e) => { if (!$('menu').contains(e.target)) closeMenu(); });
+  const links = [...document.querySelectorAll('[data-go]')];
+  links.forEach((b) => { b.onclick = () => go(b.dataset.go); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    closeMenu();
-    const renaming = e.target.matches && e.target.matches('input.rename');
-    if (currentPage() !== 'today' && !isEditOpen() && $('pop').hidden && !renaming) go('today');   // Escape = back home
+    const typing = e.target.matches && e.target.matches('input, textarea, select');
+    if (currentPage() !== 'today' && !document.querySelector('dialog[open]') && $('pop').hidden && !typing) go('today');   // Escape = back home
   });
-  onNavigate((page) => { closeMenu(); $('btn-exit').hidden = page === 'today'; });
+  onNavigate((page) => links.forEach((b) => { if (b.dataset.go === page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }));
 }

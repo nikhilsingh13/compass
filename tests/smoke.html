@@ -36,7 +36,7 @@ function shape(sel) {
   return norm(r.innerText) + ' | ' + inputs + ' | classes:' + $$('[class]', r).filter((e) => /folded|collapsed|on|empty|overdue|ok|err|warn/.test(e.className)).length;
 }
 const snap = (label, ...sels) => log.push(`## ${label}\n` + sels.map((s) => `${s}: ${shape(s)}`).join('\n'));
-const view = () => ['calendar', 'today', 'daily', 'directions', 'tasks', 'focus', 'settings'].find((v) => !$('#view-' + v).hidden);
+const view = () => ['calendar', 'today', 'daily', 'tasks', 'journal', 'settings'].find((v) => !$('#view-' + v).hidden);
 const settle = (ms = 120) => wait(ms);
 async function go(name) { W.location.hash = name; await settle(); }
 async function click(sel, root) { const e = typeof sel === 'string' ? $(sel, root) : sel; if (!e) { log.push('!! missing ' + sel); return; } e.click(); await settle(); }
@@ -44,8 +44,7 @@ async function type(sel, value) { const e = $(sel); e.value = value; e.dispatchE
 async function submit(sel) { const f = $(sel); f.requestSubmit(); await settle(); }
 const byText = (sel, text, root) => $$(sel, root).find((e) => e.textContent.trim().startsWith(text));
 const key = (k) => D.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
-const sides = ['#side-left', '#side-right'];
-const body = () => ['#banner', '.top', ...sides, '#view-' + view()];
+const body = () => ['#banner', '.top', '#view-' + view()];
 
 async function run() {
   frame.src = '../index.html#today';
@@ -60,51 +59,86 @@ async function run() {
   await settle(300);
 
   snap('start (now page)', ...body());
-  await click('#brand'); snap('menu open', '#menu'); await click('#brand');
+  await go('tasks'); await click('#brand'); if (view() !== 'today') log.push('!! the name does not lead home');
+  await click('[data-go="tasks"]'); if (view() !== 'tasks' || $('[data-go="tasks"]').getAttribute('aria-current') !== 'page') log.push('!! page links do not work'); await go('today');
 
-  // Now page
-  await click(byText('#view-today button', 'Add to today')); snap('now: added one from pool', '#view-today');
-  await click(byText('#view-today .pager button', 'Next')); snap('now: pool page 2', '#view-today');
-  await type('[data-key="today-add"] input', 'Typed on Now'); await submit('[data-key="today-add"]'); snap('now: typed task added', '#view-today');
-  await click(byText('#view-today .dir, #view-today .goal', ''), null); // fold first heading
-  snap('now: first heading folded', '#view-today');
-  await click('#view-today .primary'); snap('now: focus on next', '#side-left', '#view-today'); await click('#pomo-start'); // pause again
-  snap('after pause', '#side-left');
-  // Focus time is saved when you stop early: resume, let 12 minutes pass (fake clock), press Stop on the Now page.
-  { const realNow = W.Date.now.bind(W.Date), before = W.document.getElementById('pomo-stats').textContent;
-    await click(byText('#now-next button', 'Resume'));
-    if (!/Focusing/i.test($('#now-next').textContent)) log.push('!! Now page does not show Focusing after Resume');
+  // Today: oldest overdue first; "Not this one" and the arrow change the order
+  const one = () => $('#one .title').textContent;
+  if (one() !== 'Late tax form') log.push('!! wrong first task: ' + one());
+  // The arrows: only looking, through every open task and round again
+  { const all = new Set(), start = one(), next = () => click('#one [title="Next task"]');
+    for (let i = 0; i < 40; i++) { all.add(one()); await next(); if (one() === start) break; }
+    if (one() !== start || all.size !== 20 || !all.has('Plan trip') || !all.has('Loose task 14') || all.has('Pay rent')) log.push('!! the arrows do not go through every open task: ' + [...all].join(', '));
+    await click('#one [title="Previous task"]'); if (!/No date yet/.test($('#one').textContent)) log.push('!! previous does not wrap round: ' + $('#one').textContent);
+    key('ArrowRight'); await settle(); if (one() !== start) log.push('!! the arrow key does not work'); }
+  await click(byText('#one button', 'Not now')); if (one() !== 'Late report') log.push('!! Not now did not move on: ' + one());
+  await click($$('.rest li').find((l) => /Run 5k/.test(l.textContent)).querySelector('button.icon')); if (one() !== 'Run 5k') log.push('!! the arrow did not make a task first: ' + one());
+  snap('today: reordered', '#view-today');
+  await click($('.rest button.quiet')); snap('today: all shown', '#view-today'); if (!/Pay rent/.test($('.rest').textContent)) log.push('!! done tasks are not shown'); await click($('.rest button.quiet'));
+  { const face = (n) => $$('#feel-faces button')[n]; if (!$('#feel').hidden) log.push('!! the words show before a face is pressed');
+    await click(face(0)); if ($('#feel').hidden || $('#feel-word').textContent !== 'Heavy' || face(0).getAttribute('aria-pressed') !== 'true') log.push('!! pressing a face does not work');
+    await click(face(0)); if (!$('#feel').hidden || $('#feel-word').textContent) log.push('!! a face cannot be taken back'); await click(face(1)); }
+  await type('.feel', 'heavy head'); await go('tasks'); await go('today'); if ($('.feel').value !== 'heavy head') log.push('!! the remark was not kept');
+  { const f = $('#feel'), h = f.offsetHeight; f.value = 'a long remark '.repeat(10); f.dispatchEvent(new Event('input')); if (f.offsetHeight <= h || f.scrollWidth > f.clientWidth) log.push('!! a long remark is cut off'); f.value = 'heavy head'; f.dispatchEvent(new Event('input')); }
+
+  { const was = one(); await click(byText('#one button', 'Done')); if (one() === was) log.push('!! Done did not finish the one thing'); }
+
+  // The + in the corner: a to-do with a goal, then the journal
+  const plus = async (what) => { await click('#btn-add'); if ($('#add-menu').inert) log.push('!! the + does not slide out its buttons'); await click(byText('#add-menu button', what)); };
+  await plus('Add a to-do'); if (!$('#quick').open || !$('#add-menu').inert) log.push('!! the to-do window does not open');
+  await type('#q-title', 'Quick thing'); await type('#q-goal', $('#q-goal').options[1].value); await submit('#q-todo'); if ($('#quick').open || !/Quick thing/.test($('#one').textContent)) log.push('!! the quick to-do is not on Today');
+  await plus('Journal'); await type('#q-text', '# Lake\n\nTyped **thought**, call mum'); await click('#write .qclose'); await plus('Journal'); if (!/Typed/.test($('#q-text').value)) log.push('!! an unfinished text is lost when you close it');
+  await click('#q-look'); if (!$('#q-read h3') || !$('#q-read strong')) log.push('!! Markdown is not shown'); await click('#q-look');
+  await submit('#q-mind'); await go('journal'); snap('journal', '#view-journal');
+  if (($('.reader h3') || {}).textContent !== 'Lake' || !/Not sorted yet/.test($('.jtree').textContent)) log.push('!! the entry is not in the journal');
+  await type('.topics input', 'family, Family, water'); if ($$('.jtree .branch span').map((x) => x.textContent).join() !== 'Family,Water,Not sorted yet') log.push('!! topics do not make the tree: ' + $('.jtree').textContent);
+  await click(byText('.mind button', 'Find tasks')); await settle(300); await click([...$('.mind li').querySelectorAll('button')].pop());     // the title is not a task: ✕
+  await click(byText('.mind button', 'Add these')); if (!/Added to your tasks/.test($('.reader').textContent)) log.push('!! tasks from an entry were not added');
+  await click(byText('.reader button', 'Edit')); await type('#q-text', 'Changed words'); await submit('#q-mind'); if (!/Changed words/.test($('.reader').textContent) || !/Family/.test($('.jtree').textContent)) log.push('!! editing an entry does not work');
+  await click('#view-journal [data-view=day]'); { const n = $$('.faces button').length; if (n !== 2 || $$('.leaf').length !== 2) log.push('!! feelings: small faces, and a line only when there are words: ' + n + ' ' + $$('.leaf').length); }
+  await click(byText('#view-journal .controls button', 'Write')); if ($('#q-text').value) log.push('!! a new entry starts with old text'); await type('#q-text', 'To delete'); await submit('#q-mind');
+  await click($$('.jtree .leaf').find((x) => /To delete/.test(x.textContent))); await click(byText('.reader button', 'Delete')); if (/To delete/.test($('#view-journal').textContent)) log.push('!! an entry cannot be deleted'); await click('#view-journal [data-view=topic]'); await go('today');
+  if (one() !== 'Typed thought') log.push('!! new tasks are not on top: ' + one());
+
+  // Focus time is saved when you stop early: start, let 12 minutes pass (fake clock), press Stop on Today.
+  { const realNow = W.Date.now.bind(W.Date), before = $('#pomo-stats').textContent;
+    await click('#bar-left [data-bar].flat'); if (!$('#bar-left').classList.contains('shut')) log.push('!! the left bar did not fold');
+    await click('#bar-right [data-bar].flat'); await settle(350); for (const b of ['left', 'right']) if ($('#bar-' + b).offsetWidth !== 64) log.push(`!! the folded ${b} bar is ${$('#bar-' + b).offsetWidth} wide`); await click('#day-strip button');
+    await click(byText('#one button', 'Begin')); if ($('#bar-left').classList.contains('shut')) log.push('!! Begin did not open the timer'); if (!/Focusing/.test($('#one').textContent)) log.push('!! Today does not show Focusing');
     W.Date.now = () => realNow() + 12 * 60000; await wait(400);
-    if (!/12 min/.test($('#now-next').textContent)) log.push('!! Now page does not count the minutes: ' + $('#now-next').textContent);
-    await click(byText('#now-next button', 'Stop')); W.Date.now = realNow;
+    if (!/12 min/.test($('#one').textContent)) log.push('!! Today does not count the minutes: ' + $('#one').textContent);
+    snap('bars while focusing', '#bar-left', '#bar-right');
+    await click('#one [title="Next task"]'); if (/Focusing/.test($('#one').textContent)) log.push('!! the next task claims to be in focus'); await click('#one [title="Previous task"]');
+    await click(byText('#one button', 'Stop')); W.Date.now = realNow;
     const after = $('#pomo-stats').textContent;
-    if (!/Next up/.test($('#now-next').textContent)) log.push('!! Stop did not end the focus on the Now page');
-    if (before === after || !/37 min/.test(after)) log.push('!! 12 focused minutes were not saved (' + before + ' -> ' + after + ')');
-    snap('focus: stopped early, minutes saved', '#side-left', '#now-next'); }
-
-  // Capture bar
-  await type('#capture-input', 'From capture bar'); await submit('#capture'); snap('capture added', '#view-today');
-
-  // Panels
-  await click('#side-left .collapse'); snap('left collapsed', '#side-left');
-  await click('#side-left .strip button'); snap('left reopened', '#side-left');
-  await click('#side-right .collapse'); snap('right collapsed', '#side-right');
-  await click('#side-right .strip button'); snap('right reopened', '#side-right');
+    if (/Focusing/.test($('#one').textContent) || !byText('#one button', 'Begin')) log.push('!! Stop did not end the focus');
+    if (before === after || !/37 min/.test(after)) log.push('!! 12 focused minutes were not saved (' + before + ' -> ' + after + ')'); }
 
   // Pages
-  await go('daily'); snap('daily', '#view-daily', '#side-right');
+  await go('daily'); snap('daily', '#view-daily'); if (!/Enter by hand/.test($('#view-daily').textContent)) log.push('!! without a device the form is missing');
+  { const counts = () => $$('#view-daily .counts .wbig').map((e) => Number(e.textContent)), [open, done] = counts();
+    await go('tasks'); await click('[data-view=list]'); await click($('#view-tasks li input[type=checkbox]')); await go('daily'); const now = counts();
+    if (now[0] !== open - 1 || now[1] !== done + 1) log.push(`!! the task counts do not follow: ${open},${done} -> ${now}`); }
   await type('#view-daily input[type=number]', '7.5'); await click(byText('#view-daily .seg button', '4')); await click(byText('#view-daily button', 'Update') || byText('#view-daily button', 'Save'));
-  snap('daily: saved', '#view-daily', '#side-right');
+  snap('daily: saved', '#view-daily');
 
-  await go('directions'); snap('directions', '#view-directions');
-  await type('[data-key="new-dir"] input', 'Learning'); await submit('[data-key="new-dir"]'); snap('directions: added direction', '#view-directions');
-  const learnKey = $$('[data-key^="goal-"]').pop().dataset.key;
-  await type(`[data-key="${learnKey}"] input`, 'Read 12 books'); await submit(`[data-key="${learnKey}"]`); snap('directions: added goal', '#view-directions');
-  const gk = $$('[data-key^="task-"]').pop().dataset.key;
-  await type(`[data-key="${gk}"] input`, 'Read chapter 1'); await submit(`[data-key="${gk}"]`); snap('directions: added task to goal', '#view-directions');
-  await click(byText('#view-directions button.icon', '✎')); const ren = $('#view-directions input.rename'); ren.value = 'Health & body'; ren.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); await settle(); snap('directions: renamed first', '#view-directions');
-  await click($$('#view-directions button.icon').find((b) => b.title === 'Delete goal')); snap('directions: deleted a goal', '#view-directions');
-  await click($$('#view-directions button.icon').find((b) => b.title === 'Delete direction')); snap('directions: deleted a direction', '#view-directions');
+  // Tasks by goal: open a direction, add a goal, open it, add a task, rename and delete
+  await go('directions'); if (view() !== 'tasks') log.push('!! the old Goals address does not lead to Tasks'); await click('[data-view=goals]'); snap('goals', '#view-tasks');
+  const box = (name) => $$('#view-tasks .tile.goal').find((b) => $('.name', b).textContent === name), title = () => ($('#view-tasks .goalhead h3') || {}).textContent, icon = (t) => $$('#view-tasks button.icon').find((b) => b.title === t);
+  const rename = async (kind, to) => { await click(icon('Rename ' + kind)); const r = $('#view-tasks input.rename'); r.value = to; r.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); await settle(); };
+  await type('[data-key="new-dir"] input', 'Learning'); await submit('[data-key="new-dir"]'); await click(box('Learning'));
+  await type('[data-key^="goal-"] input', 'Read 12 books'); await submit('[data-key^="goal-"]'); await click(box('Read 12 books'));
+  await type('[data-key^="task-"] input', 'Read chapter 1'); await submit('[data-key^="task-"]'); snap('goals: a task in a goal', '#view-tasks');
+  if (title() !== 'Read 12 books' || !/Read chapter 1/.test($('#view-tasks').textContent)) log.push('!! the task is not under its goal');
+  await click($('#view-tasks li input[type=checkbox]')); if (!/Nothing open here/.test($('#view-tasks').textContent)) log.push('!! a finished task stays open in its goal');
+  await click(byText('#view-tasks .back', '1 done')); if (!/Read chapter 1/.test($('#view-tasks ul.tasks').textContent)) log.push('!! done tasks do not unfold');
+  await rename('goal', 'Read ten books'); if (title() !== 'Read ten books') log.push('!! goal not renamed: ' + title());
+  await click('#view-tasks .goalhead .back'); if (title() !== 'Learning' || !/0 open/.test(box('Read ten books').textContent) || $('.ring', box('Read ten books')).getAttribute('aria-label') !== '100 % done') log.push('!! back, or the ring, is wrong');
+  await rename('direction', 'Study'); if (title() !== 'Study') log.push('!! direction not renamed');
+  await click(box('Read ten books')); await click(icon('Delete goal')); if (title() !== 'Study' || box('Read ten books')) log.push('!! goal not deleted');
+  await click(icon('Delete direction')); if (title() || box('Study')) log.push('!! direction not deleted'); snap('goals: back at the top', '#view-tasks');
+  await type('#view-tasks input.search', 'loose'); if (!$('#view-tasks li') || $('#view-tasks .tile.goal')) log.push('!! searching does not show the list'); await type('#view-tasks input.search', '');
+  if (!$('#view-tasks .tile.goal')) log.push('!! clearing the search does not bring the goals back'); await click('[data-view=list]');
 
   await go('tasks'); snap('tasks', '#view-tasks');
   await click(byText('#view-tasks .pager button', 'Next')); snap('tasks: page 2', '#view-tasks');
@@ -140,16 +174,16 @@ async function run() {
   snap('repeat: finished copy is in Done', '#view-tasks');
 
   // Focus
-  await go('focus'); snap('focus settings', '#view-focus');
-  await click(byText('#view-focus .presets button', 'Deep')); await click(byText('#view-focus button', 'Save')); snap('focus: deep preset saved', '#view-focus', '#side-left');
-  await click('#pomo-skip'); snap('skip to break', '#side-left'); await click('#pomo-reset'); snap('reset', '#side-left');
-  await type('#music', 'brown'); snap('music chosen', '#side-left'); await type('#music', 'off');
+  await go('settings'); await click(byText('#view-settings .snav button', 'Focus')); snap('focus settings', '.spane');
+  await click(byText('.spane .presets button', 'Deep')); await click(byText('.spane button', 'Save')); snap('focus: deep preset saved', '.spane');
+  await click('#pomo-skip'); snap('skip to break', '#pomo'); await click('#pomo-reset'); snap('reset');
+  await click('[data-sound=brown]'); if ($('[data-sound=brown]').getAttribute('aria-pressed') !== 'true' || $('[data-sound=off]').getAttribute('aria-pressed') !== 'false') log.push('!! the sound was not chosen'); await click('[data-sound=off]');
 
   // Settings: every tab
   await go('settings');
   const tabs = $$('#view-settings .snav button').map((b) => b.textContent);
   for (const t of tabs) { await click(byText('#view-settings .snav button', t)); snap('settings: ' + t, '#view-settings .spane'); }
-  await click(byText('#view-settings .snav button', 'Now page')); await click('#view-settings .check input'); snap('settings: toggled one', '#view-settings .spane', '#side-right');
+  await click(byText('#view-settings .snav button', 'Today page')); await click('#view-settings .check input'); snap('settings: toggled one', '#view-settings .spane');
   await click(byText('#view-settings .snav button', 'Weather')); snap('weather pane', '#view-settings .spane');
 
   // Calendar
@@ -163,7 +197,8 @@ async function run() {
   await click(byText('.fc-toolbar button', 'List')); snap('calendar list view', '#view-calendar');
 
   // Theme and keyboard
-  const th0 = D.documentElement.dataset.theme; await click('#btn-theme'); log.push(`theme ${th0} -> ${D.documentElement.dataset.theme}`); await click('#btn-theme');
+  for (const k of ['light', 'dark', 'auto']) { await click('#btn-theme'); await click(`[data-look=${k}]`); if (k !== 'auto' && D.documentElement.dataset.theme !== k) log.push('!! theme is not ' + k); }
+  await go('focus'); if (view() !== 'today') log.push('!! the old timer address does not lead to Today');
   await go('tasks'); key('Escape'); await settle(); log.push('Escape from tasks lands on: ' + view());
 
   // Export and import
@@ -171,10 +206,17 @@ async function run() {
   W.URL.createObjectURL = (b) => { exported = b; return realCreate.call(W.URL, b); };
   const realClick = W.HTMLAnchorElement.prototype.click;     // do not really download: tests must not leave files in ~/Downloads
   W.HTMLAnchorElement.prototype.click = function () { if (this.download) return; return realClick.call(this); };
-  await click('#btn-export'); const ex = JSON.parse(await exported.text());
-  log.push(`export: v${ex.version} tasks=${ex.tasks.length} directions=${ex.directions.length} goals=${ex.goals.length} days=${Object.keys(ex.days).length}`);
+  await go('settings'); await click(byText('#view-settings .snav button', 'Backup')); await click('#btn-export'); const ex = JSON.parse(await exported.text());
+  log.push(`export: v${ex.version} tasks=${ex.tasks.length} directions=${ex.directions.length} goals=${ex.goals.length} days=${Object.keys(ex.days).length} sessions=${ex.sessions.length}`);
+  if (!ex.journal.some((e) => e.mood === 2 && e.note === 'heavy head' && e.date === day(0))) log.push('!! the feeling is not in the backup: ' + JSON.stringify(ex.journal));
+  if (!ex.journal.some((e) => e.note === 'Changed words' && e.topics === 'Family, Water')) log.push('!! the journal is not in the backup');
+  if (ex.version !== 5 || ex.sessions.length < 3 || !ex.settings || ex.focus.len.focus !== 50) log.push('!! export is missing sessions or settings');
   const dt = new W.DataTransfer();
-  dt.items.add(new W.File([JSON.stringify({ app: 'compass', tasks: [{ id: 'imp1', title: 'Imported one', due: day(2), done: false }, { id: 't0', title: 'duplicate' }], directions: [{ id: 'dI', name: 'Imported dir' }], goals: [], days: { [day(-3)]: { sleep: 8, quality: 5, mood: 5 } } })], 'b.json'));
+  dt.items.add(new W.File([JSON.stringify({ app: 'compass', tasks: [{ id: 'imp1', title: 'Imported one', due: day(2), done: false }, { id: 't0', title: 'duplicate' }], directions: [{ id: 'dI', name: 'Imported dir' }], goals: [], days: { [day(-3)]: { sleep: 8, quality: 5, mood: 5 } },
+    sessions: [ex.sessions[0], { date: day(-3), minutes: 33, task: 'imp1', at: stamp(50) }, { date: day(-3), minutes: 33, task: 'imp1', at: stamp(50) }, { date: 'bad', minutes: 5, at: stamp(51) }, { date: day(-3), minutes: -5, at: stamp(52) }, null],
+    settings: { now: { sleep: false, ai: 'junk' }, weather: { units: 'F', lat: 999, lon: 0 } }, focus: { len: { focus: 42, short: 9999 }, cfg: {} } })], 'b.json'));
+  W.HTMLInputElement.prototype.click = function () { if (this.type !== 'file') W.HTMLElement.prototype.click.call(this); };   // no real file picker
+  await click('#btn-import');
   $('#file-import').files = dt.files; $('#file-import').dispatchEvent(new Event('change')); await settle(300);
   await go('tasks'); await type('#view-tasks select', 'all'); await type('#view-tasks input.search', 'Imported'); snap('after import', '#view-tasks');
 
@@ -187,8 +229,11 @@ async function run() {
   exported = null; const create2 = W.URL.createObjectURL;
   { const rc = W.HTMLAnchorElement.prototype.click; W.HTMLAnchorElement.prototype.click = function () { if (this.download) return; return rc.call(this); }; }   // the reload made a new window
   W.URL.createObjectURL = (b) => { exported = b; return create2.call(W.URL, b); };
-  await click('#btn-export'); const again = JSON.parse(await exported.text());
+  await go('settings'); await click(byText('#view-settings .snav button', 'Backup')); await click('#btn-export'); const again = JSON.parse(await exported.text());
   log.push(`after reload: tasks=${again.tasks.length} directions=${again.directions.length} goals=${again.goals.length} days=${Object.keys(again.days).length}`);
+  if (again.sessions.length !== ex.sessions.length + 1) log.push(`!! import should add exactly one session: ${ex.sessions.length} -> ${again.sessions.length}`);
+  { const s = again.settings, f = again.focus.len;
+    if (s.now.sleep !== false || s.now.ai !== false || s.weather.units !== 'F' || s.weather.lat !== null || f.focus !== 42 || f.short !== ex.focus.len.short) log.push('!! settings were not restored safely: ' + JSON.stringify([s, f])); }
   log.push('after reload titles: ' + again.tasks.map((t) => t.title).slice(-6).join(' | '));
 }
 

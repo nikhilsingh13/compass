@@ -1,10 +1,10 @@
 // What you can DO to your data. Pages call these instead of editing arrays themselves.
 // Each one changes the data, then saves and redraws (commit), unless a comment says otherwise.
 import { state, commit, persist } from './state.js';
-import { todayStr } from './dates.js';
+import { todayStr, ymd } from './dates.js';
 import { cleanRule, nextAfter } from './repeat.js';
 
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const byId = (id) => state.tasks.find((t) => t.id === id);
 export const goalById = (id) => state.goals.find((g) => g.id === id);
 export const directionById = (id) => state.directions.find((d) => d.id === id);
@@ -20,19 +20,36 @@ function setDone(t, value) {
 export function addTask(title, due, goalId) {
   title = title.trim();
   if (!title) return;
-  state.tasks.push({ id: uid(), title, notes: '', due: due || null, goalId: goalId || null, done: false, starred: false, repeat: null, created: new Date().toISOString() });
+  state.tasks.push({ id: newId(), title, notes: '', due: due || null, goalId: goalId || null, done: false, starred: false, repeat: null, created: new Date().toISOString() });
   commit();
 }
 // Finishing a repeating task keeps a finished copy (so your history shows it) and moves the task itself to its next date.
 function finishRepeating(t) {
   const now = new Date().toISOString();
-  state.tasks.push({ id: uid(), title: t.title, notes: t.notes || '', due: t.due, goalId: t.goalId, done: true, completedAt: now,
+  state.tasks.push({ id: newId(), title: t.title, notes: t.notes || '', due: t.due, goalId: t.goalId, done: true, completedAt: now,
     starred: !!t.starred, repeat: null, created: now });
   if (t.repeat === 'monthly' && t.due) t.repeat = 'monthly:' + Number(t.due.slice(8));   // older rule: remember the day
   t.due = nextAfter(t.repeat, t.due, todayStr()) || t.due;
 }
 export function markDone(t, value) {
   if (value && t.repeat) finishRepeating(t); else setDone(t, value);
+  commit();
+}
+// Your order for today: the lowest rank comes first.
+const topRank = () => state.tasks.reduce((m, t) => (t.rank != null && t.rank < m ? t.rank : m), 0);
+export function makeFirst(t) { t.rank = topRank() - 1; commit(); }
+// The checked list from "What's on your mind?": today's new tasks go on top, in the order given. A task you already have is moved, not doubled.
+export function addPlan(items) {
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  const dates = { today: todayStr(), tomorrow: ymd(tomorrow), later: null }, start = topRank() - items.length;
+  items.forEach(({ title, when, goalId }, i) => {
+    title = String(title).trim();
+    if (!title) return;
+    let t = state.tasks.find((x) => !x.done && x.title.toLowerCase() === title.toLowerCase());
+    if (!t) { t = { id: newId(), title, notes: '', due: null, goalId: null, done: false, starred: false, repeat: null, created: new Date().toISOString() }; state.tasks.push(t); }
+    if (goalId) t.goalId = goalId;
+    if (dates[when]) { t.due = dates[when]; t.rank = start + i; }
+  });
   commit();
 }
 export function toggleStar(t) { t.starred = !t.starred; commit(); }
@@ -47,8 +64,8 @@ export function updateTask(t, { title, due, notes, done, goalId, repeat }) {
 }
 export function deleteTask(id) { state.tasks = state.tasks.filter((t) => t.id !== id); commit(); }
 
-export function addDirection(name) { const d = { id: uid(), name }; state.directions.push(d); commit(); return d; }
-export function addGoal(directionId, name) { const g = { id: uid(), name, directionId }; state.goals.push(g); commit(); return g; }
+export function addDirection(name) { const d = { id: newId(), name }; state.directions.push(d); commit(); return d; }
+export function addGoal(directionId, name) { const g = { id: newId(), name, directionId }; state.goals.push(g); commit(); return g; }
 export function renameDirection(d, name) { d.name = name; commit(); }
 export function renameGoal(g, name) { g.name = name; commit(); }
 export function deleteDirection(d) {
@@ -64,8 +81,8 @@ export function deleteGoal(g) {
 // From the task editor: make a goal (and its direction if new). Saved, but no redraw (the dialog is still open).
 export function createGoal(goalName, directionName) {
   let dir = state.directions.find((d) => d.name.toLowerCase() === directionName.toLowerCase());
-  if (!dir && directionName) { dir = { id: uid(), name: directionName }; state.directions.push(dir); }
-  const goal = { id: uid(), name: goalName, directionId: dir ? dir.id : null };
+  if (!dir && directionName) { dir = { id: newId(), name: directionName }; state.directions.push(dir); }
+  const goal = { id: newId(), name: goalName, directionId: dir ? dir.id : null };
   state.goals.push(goal);
   persist();
   return goal;
@@ -76,4 +93,11 @@ export function recordSession(minutes, taskId) {
   state.sessions.push({ date: todayStr(), minutes, task: taskId || null, at: new Date().toISOString() });
   persist();
 }
+
+// The journal: as many entries a day as you like. lastEntry is the last time you said how you feel.
+export const lastEntry = (date) => state.journal.filter((e) => e.date === date && e.mood != null).reduce((a, b) => (a && a.at > b.at ? a : b), null);
+export function addEntry(values) { const e = { id: newId(), at: new Date().toISOString(), date: todayStr(), mood: null, note: null, battery: null, topics: null, ...values }; state.journal.push(e); commit(); return e; }
+export function updateEntry(id, values) { const e = state.journal.find((x) => x.id === id); if (e) { Object.assign(e, values); commit(); } }
+export function deleteEntry(id) { state.journal = state.journal.filter((e) => e.id !== id); commit(); }
+
 export function saveDay(date, values) { state.days[date] = values; commit(); }

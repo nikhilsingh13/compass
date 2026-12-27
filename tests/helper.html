@@ -1,0 +1,110 @@
+<!doctype html>
+<meta charset="utf-8"><title>Compass helper tests</title>
+<body style="font:14px monospace;background:#111;color:#ddd;padding:1rem"><pre id="out">running…</pre>
+<p>Fresh browser profile only. Opens the real app with a pretend helper (the test server repeats the answers below).</p>
+<iframe id="app" style="width:1400px;height:900px"></iframe>
+<script>
+const out = []; let bad = 0;
+const ok = (good, name, got = '') => { out.push((good ? 'PASS ' : 'FAIL ') + name + (good ? '' : ' ' + got)); if (!good) bad++; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), frame = document.getElementById('app');
+const n = new Date(), today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+localStorage.setItem('compass.v1', JSON.stringify([{ id: 'a', title: 'Sweep the stairs', due: today, done: false, created: n.toISOString() }, { id: 'b', title: 'Water plants', due: today, done: false, created: n.toISOString() }]));
+localStorage.setItem('compass.tree.v1', JSON.stringify({ directions: [{ id: 'd', name: 'Become a millionaire' }, { id: 'e', name: 'Health' }], goals: [] }));
+localStorage.setItem('compass.days', JSON.stringify({ [today]: { sleep: 9, quality: 3, mood: 4 } }));
+const mail = { reply: [{ who: 'Ann', subject: '<img src=x onerror=parent.hacked=1> Friday?', date: today }], more: 2, byModel: true, waiting: [], ignored: [{ who: 'Shop', count: 7 }] };
+const G = (metric, value) => ({ date: today, metric, value, source: 'garmin' });
+const ANSWERS = {
+  '/api/status': { helper: 1, model: 'test', sources: { garmin: true, withings: true, mail: true, ghostfolio: true } },
+  '/api/metrics': { rows: [G('sleep.hours', 4.5), G('sleep.score', 41), G('steps', 0), G('sleep.start', 1410), G('sleep.end', 270), G('sleep.deep', 65), G('sleep.rem', 50), G('spo2', 98), G('body.now', 30), G('body.battery', 61), G('spo2.min', 91)], errors: { withings: 'status 401' }, at: { garmin: Math.floor(n.setHours(9, 5, 0, 0) / 1000) } },
+  '/api/mail': { data: mail, error: null }, '/api/portfolio': { data: { value: 123456, currency: 'EUR' }, error: null },
+  '/api/advice': { advice: { energy: 'low', minutes: 15, pick: 1, line: 'You slept about four and a half hours. Take fifteen minutes and sweep the stairs.' }, error: null },
+  '/api/topics': { topics: ['Travel'] },
+  '/api/plan': { tasks: [{ title: 'Renew passports', when: 'today' }, { title: 'Order gifts', when: 'today' }, { title: 'See a film', when: 'later' }] } };
+const pretend = (a) => fetch('/__helper', { method: 'POST', body: JSON.stringify(a) });
+let D, saves;
+async function open() {
+  await new Promise((r) => { frame.onload = r; frame.src = '../index.html?' + Math.random() + '#today'; });
+  D = frame.contentDocument; saves = 0;
+  frame.contentWindow.addEventListener('compass-saved', () => { saves++; });
+  for (let i = 0; i < 80 && !D.getElementById('one'); i++) await wait(100);
+  await wait(1500);
+}
+const body = () => [...D.querySelectorAll('.body span')].map((e) => e.getAttribute('aria-label')).join('|');
+const text = (s) => (D.querySelector(s) || { textContent: '(missing)' }).textContent;
+const go = async (p) => { frame.contentWindow.location.hash = p; await wait(200); };
+async function settings(name) { await go('settings'); [...D.querySelectorAll('.snav button')].find((b) => b.textContent === name).click(); await wait(150); return text('.spane'); }
+(async () => {
+  try {
+    // Just after midnight there are only yesterday's numbers
+    { const y = new Date(); y.setDate(y.getDate() - 1); const was = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+      await pretend({ ...ANSWERS, '/api/metrics': { rows: ANSWERS['/api/metrics'].rows.filter((r) => !/sleep.start|rem/.test(r.metric)).map((r) => ({ ...r, date: was, value: r.metric === 'body.now' ? 22 : r.value })), errors: {}, at: {} } }); await open(); }
+    ok(/Yesterday/.test(text('#day-cards')) && /Body Battery at the last sync, of 100: 22/.test(body()), 'before the first sync of the day, yesterday stays and says so', text('#day-cards'));
+    await pretend(ANSWERS); await open();
+    ok(!/yesterday/i.test(text('#day-cards')), "today's numbers take over", text('#day-cards'));
+    ok(/Sleep23:30 to 04:304.5 hScore 41/.test(text('#day-cards')) && /Deep 1 h 5 minREM 50 min/.test(text('#day-cards')) && /blood oxygen while asleep: 98 %/.test(body()) && /Steps today, up to the last update: 0/.test(body()) && /Garmin, updated 09:05/.test(text('#day-cards')) && /3 mails may need a reply/.test(text('#day-cards')), 'the right bar shows the day; the watch wins over the hand entry', text('#day-cards'));
+    ok(/Body Battery at the last sync, of 100: 30/.test(body()) && !/Resting|Weight/.test(body()) && !/No data/.test(text('#day-cards')), 'what has no number is left out');
+    ok(/Take fifteen minutes and sweep the stairs\./.test(text('#one')) && /Lighter: Water plants/.test(text('#one')) && /15 minutes/.test(D.querySelector('#one .actions .primary').title), 'advice from the model', text('#one'));
+    D.querySelector('#one .actions .primary').click(); await wait(200); ok(text('#pomo-time') === '15:00' || text('#pomo-time') === '14:59', 'Begin uses the suggested minutes', text('#pomo-time')); D.getElementById('pomo-reset').click(); await wait(200);
+    // What's on your mind: write, check, change, add
+    const write = async (t) => { D.getElementById('btn-add').click(); [...D.querySelectorAll('#add-menu button')].find((b) => /Journal/.test(b.textContent)).click(); const a = D.getElementById('q-text'); a.value = t; a.oninput(); D.getElementById('q-mind').requestSubmit(); await wait(600); await go('journal'); };
+    const find = async () => { [...D.querySelectorAll('.mind button')].find((b) => b.textContent === 'Find tasks in this').click(); await wait(400); };
+    await write('passports!! then gifts, maybe a film');
+    ok(/^Travel1/.test(text('.jtree')) && !/Not sorted/.test(text('.jtree')), 'the model gives the entry its topic', text('.jtree'));
+    await find();
+    const titles = () => [...D.querySelectorAll('.mind li input')].map((i) => i.value).join('|');
+    ok(titles() === 'Renew passports|Order gifts|See a film', 'the model sorts the text into a list to check', titles());
+    await go('today'); ok(!/Renew passports/.test(text('#one')), 'nothing is added before you say so'); await go('journal');
+    D.querySelectorAll('.mind li')[1].querySelector('button').click(); await wait(150);
+    ok(titles() === 'Order gifts|Renew passports|See a film', 'move up', titles());
+    [...D.querySelectorAll('.mind button')].find((b) => b.textContent === 'Add these').click(); await wait(300);
+    await go('today');
+    ok(/Order gifts/.test(text('#one .title')) && /^ThenRenew passports/.test(text('.rest')) && !/See a film/.test(text('.rest')), 'added in your order, on top; "later" is not on today', text('.rest'));
+    await go('tasks'); D.querySelector('[data-view=list]').click(); ok(/See a film/.test(text('#view-tasks')), '"later" is in Tasks'); D.querySelector('[data-view=goals]').click();
+    await go('daily'); ok(/Friday\?/.test(text('#view-daily')) && !D.querySelector('#view-daily img') && !window.hacked, 'mail is shown as plain text');
+    await go('daily'); ok(/From GarminHours slept4.5 h/.test(text('#view-daily')) && (text('#view-daily').match(/Garmin/g) || []).length === 1 && /41 \/100/.test(text('#view-daily')), 'daily data shows Garmin', text('#view-daily'));
+    ok(!/Enter by hand|Sleep quality|No data|Nothing yet/.test(text('#view-daily')), 'with a device: nothing to type in, nothing empty', text('#view-daily'));
+    ok(/Body Battery30 \/10061 on waking/.test(text('#view-daily')) && /98 %lowest 91 %/.test(text('#view-daily')) && /How you felt \(1-5\)4 \/5Calm/.test(text('#view-daily')), 'a second line says more', text('#view-daily'));
+    // "How do you feel?" comes with a Garmin update and leaves again
+    const shown = () => !D.getElementById('checkin').hidden, face = (i) => D.querySelectorAll('#feel-faces button')[i], garmin = (s) => pretend({ ...ANSWERS, '/api/metrics': { ...ANSWERS['/api/metrics'], at: { garmin: Math.floor(Date.now() / 1000) + s } } });
+    await pretend({ ...ANSWERS, '/api/metrics': { ...ANSWERS['/api/metrics'], at: {} } }); await open(); ok(!shown(), 'no Garmin update yet: it does not ask');
+    await garmin(-5); await open(); ok(shown() && D.getElementById('feel').hidden, 'a new Garmin update: it asks');
+    face(1).click(); await wait(100); ok(shown() && !D.getElementById('feel').hidden && text('#feel-word') === 'Tired', 'after a face: room for a few words');
+    await wait(9000); ok(shown(), 'still there after 9 seconds'); await wait(1500); ok(!shown(), 'gone after 10 seconds');
+    await open(); ok(!shown(), 'the same update does not ask twice, also after a reload');
+    await garmin(3600); await open(); ok(shown() && text('#feel-word') === '', 'the next hourly update asks again, with nothing filled in');
+    face(3).click(); await wait(100); { const f = D.getElementById('feel'); f.focus(); f.value = 'better after a walk'; f.oninput(); f.onkeydown({ key: 'Enter', preventDefault() {} }); } await wait(200);
+    ok(D.getElementById('feel').hidden && text('#feel-word') === '', 'Enter saves the words and closes it');
+    await go('daily'); ok(/How you felt \(1-5\)4 \/5Calm, the last of 3/.test(text('#view-daily')), 'every answer is kept as its own entry', text('#view-daily'));
+    await garmin(-5); await open(); ok(!shown(), 'answered after that update: it stays away');
+    // The name of the place: from the old "Current location", without asking again when nothing changed
+    const store = (w) => { const s = JSON.parse(localStorage.getItem('compass.settings') || '{}'); s.weather = { enabled: true, lat: 10.1, lon: 20.5, units: 'C', ...w }; localStorage.setItem('compass.settings', JSON.stringify(s)); };
+    const weather = () => JSON.parse(localStorage.getItem('compass.settings')).weather;
+    const arrive = async (latitude, longitude) => { Object.defineProperty(frame.contentWindow.navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (done) => done({ coords: { latitude, longitude } }) } });
+      await settings('Weather (Open-Meteo)'); [...D.querySelectorAll('.spane button')].find((b) => b.textContent === 'Use my location').click(); await wait(300); await go('today'); };
+    const today2 = (w) => localStorage.setItem('compass.weather', JSON.stringify({ at: Date.now(), key: `${w.lat},${w.lon},C`, temp: 8, code: 3, hi: 9, lo: 7, sunrise: today + 'T08:00', sunset: today + 'T15:00' }));
+    store({ place: 'Current location' }); today2({ lat: 10.1, lon: 20.5 }); await pretend({ ...ANSWERS, '/api/place': { name: '<b>Old Town</b>, Exampleton', error: null } }); await open();
+    ok(!/Current location/.test(text('#view-today .when')) && weather().auto, 'the old "Current location" text is gone', text('#view-today .when'));
+    await arrive(10.12345, 20.45678);
+    ok(/8° · <b>Old Town<\/b>, Exampleton$/.test(text('#view-today .when')), 'the name is shown, as plain text', text('#view-today .when'));
+    ok(weather().lat === 10.1 && !/10\.12|20\.45/.test(JSON.stringify({ ...localStorage })), 'the exact position is not kept');
+    ok(/OpenStreetMap contributors/.test(await settings('Weather (Open-Meteo)')), 'OpenStreetMap is credited');
+    await pretend(ANSWERS); await arrive(10.12345, 20.45678); ok(/Old Town/.test(weather().place), 'no answer: the last name stays');
+    await arrive(11.5, 20.5); ok(weather().place === '' && weather().lat === 11.5, 'no answer after moving: no wrong name');
+    store({ enabled: false, lat: null, lon: null }); await open();
+    await go('tasks'); const m = text('#view-tasks');
+    ok(/123,456 EUR of 1,000,000: 12.3% there/.test(m) && m.match(/Ghostfolio/g).length === 1, 'a million line, only under the matching direction', m);
+    ok(/Problem: status 401/.test(await settings('Withings')), 'a source that fails says why');
+    ok(/Shop: 7 mails/.test(await settings('Mail digest')), 'mail digest page');
+    await open(); ok(saves === 0, 'unchanged numbers are not saved again', saves + ' saves');
+    await pretend({}); await open();
+    ok(/4.5 h/.test(text('#day-cards')), 'without the helper the saved numbers stay');
+    ok(!/fifteen/.test(text('#one')) && !/mail/.test(text('#day-cards')) && /Order gifts/.test(text('#one')), 'without the helper: no advice, no mail, your order stays');
+    await write('buy milk, call the bank'); ok(/Not sorted yet/.test(text('.jtree')), 'without the helper an entry waits to be sorted', text('.jtree')); await find();
+    ok(titles() === 'Buy milk|Call the bank', 'without the helper the text is split by simple rules', titles());
+    ok(/through sync/.test(await settings('Garmin')) && /Needs the helper/.test(await settings('Ghostfolio')), 'settings explain what is needed');
+  } catch (e) { ok(false, 'exception: ' + e.stack); }
+  const final = out.join('\n') + '\n' + (bad ? 'SOME TESTS FAILED' : 'ALL PASSED') + '\n';
+  document.getElementById('out').textContent = final;
+  fetch('/__report?name=helper', { method: 'POST', body: final }).catch(() => {});
+})();
+</script>

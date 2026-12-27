@@ -3,6 +3,28 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.4.0
+- A new look, "Horizon soft": every page sits on a quiet landscape that follows the real time. The sun rises and sets with your location's times, at night there are stars and the moon as it is tonight. Light, dark or automatic (by daylight, the default), full screen, and one font (Roboto).
+- Today shows one task at a time. The arrows (and the arrow keys) go through all open tasks: today's, then planned days, then those without a date.
+- Tasks and Goals are one page: a few numbers on top, then your directions as boxes with a ring that fills as tasks get done. Open one to see its goals, open a goal to see its tasks. The plain list and the search are one click away.
+- Before your watch's first sync of the day, yesterday's numbers stay on Today and say so.
+- Two bars that fold away: Focus (timer, sounds) on the left, Your day (weather, daylight, sleep, body numbers as small icons with the time your watch last synced, mail) on the right. The double add boxes are gone; backup is in Settings.
+- A + in the corner slides out two buttons: a to-do (with its day and goal) and the journal. Journal entries are written in Markdown and shown as a tree by topic or by day; the local model gives each one a topic, which you can change. "Find tasks in this" turns an entry into a list you correct before anything is added. Feelings without words are small faces on their day (database migration 6).
+- Your own order for today (database migration 4): new thoughts go on top, "Not this one" and the arrow change the order.
+- With sleep data, the local model judges your energy, writes the lines under the task, and suggests how long to work and a lighter task. It may only use words from your task; anything it makes up is thrown away. Sleep comes from your device; "How do you feel?" comes up after each Garmin update (about hourly): five calm faces, a few words if you like, and it leaves after ten seconds. Every answer is kept with its time in a new journal table (database migration 5; earlier moods are copied in).
+- Page links are always visible: on top on a computer, at the bottom on a phone.
+- Garmin (official Personal API) and Withings: sleep (length, times, stages, stress, oxygen, breathing), Body Battery, heart rate, steps and weight, fetched by a small helper on your own computer (`backend/`, started by `scripts/serve.py`). The numbers reach your phone through Drive sync.
+- Withings scales also bring body fat, muscle, water, bone, visceral fat, metabolic age and pulse, in three small boxes. Connecting needs no copying of codes any more.
+- Mail digest: what may need a reply, what you wait for, senders you never open. Read-only, senders and subjects only.
+- Ghostfolio: how close to a million, under goals and directions about that.
+- `scripts/serve.py` no longer serves `private/`, `data/` or hidden files.
+- Google sync stays signed in when you refresh the page, and renews quietly. The sign-in is kept for the open tab only.
+- The line on Today names where you are (area and city, from OpenStreetMap through the helper) instead of "Current location", and follows you when you move.
+- Backup now includes focus sessions and settings (version 4), and the journal (version 5). Import adds missing sessions and asks before replacing settings; older backups still load.
+- Daily data is grouped by source (your tasks, Garmin, weather, mail), with one box for open tasks and tasks finished today. It shows only what was measured, never an empty box. The form to type numbers in is there only when no device measures your sleep.
+- Garmin is read once an hour while Compass is open, mostly with a single request.
+- README: file list and tests brought up to date.
+
 ## 0.3.0
 - Repeating tasks. The Repeat menu offers every day, weekdays, every week, every month and every N days; yearly, chosen weekdays and "nth weekday of the month" rules are kept when they come in from a backup or import. Daily and every-N-days count from the day you finish; weekly, monthly and yearly stay on their dates (a monthly task on the 31st stays on the 31st, or the month's last day). Finishing keeps a done copy.
 - Focus timer: "Focus on this" shows Focusing and the minutes so far, with Stop; stopping early, skipping or switching task saves the minutes focused; the timer survives a reload; the task menu lists only today's and overdue tasks; "Focus on this" always starts focus time, never a break.

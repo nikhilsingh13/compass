@@ -2,7 +2,7 @@
 import { $ } from '../../ui/dom.js';
 import { audio } from './audio.js';
 
-let source = null, gain = null, playing = null, focusing = false;
+let source = null, gain = null, playing = null, focusing = false, chosen = 'off';
 
 function stop() { if (source) { source.stop(); source.disconnect(); source = null; } }
 
@@ -33,7 +33,7 @@ function start(kind) {
 // Make the sound match the controls. isFocusing: the timer is running a focus session (given by the timer).
 export function syncMusic(isFocusing = focusing) {
   focusing = isFocusing;
-  const kind = $('music').value;
+  const kind = chosen;
   const want = kind !== 'off' && (!$('music-focus').checked || focusing);
   if (!want) { stop(); playing = null; return; }
   if (playing === kind) return;
@@ -41,7 +41,8 @@ export function syncMusic(isFocusing = focusing) {
 }
 
 export function initMusic() {
-  $('music').onchange = () => { stop(); playing = null; syncMusic(); };
+  const buttons = [...$('sounds').querySelectorAll('button')];
+  buttons.forEach((b) => { b.onclick = () => { chosen = b.dataset.sound; buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b))); syncMusic(); }; });
   $('music-focus').onchange = () => syncMusic();
   $('vol').oninput = () => { if (gain) gain.gain.value = Number($('vol').value); };
 }

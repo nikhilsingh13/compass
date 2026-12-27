@@ -1,4 +1,4 @@
-// Small pieces that several pages use: an add-box, rename-in-place, a progress bar, a 1-5 picker.
+// Small pieces that several pages use: an add-box, rename-in-place, a progress ring, a 1-5 picker.
 import { el, button, input } from './dom.js';
 import { focusAfterRender } from '../core/router.js';
 import { notify } from '../core/state.js';
@@ -24,12 +24,17 @@ export function inlineRename(nameEl, currentName, onSave) {
   inp.onblur = () => end(true);
 }
 
-export function progress(done, total) {
-  const w = el('div', 'progress'), bar = el('div', 'bar'), fill = el('div', 'fill');
-  fill.style.width = total ? Math.round((done / total) * 100) + '%' : '0%';
-  bar.append(fill);
-  w.append(bar, el('span', 'pct', total ? `${done}/${total} done` : 'no tasks'));
-  return w;
+// A thin circle that fills with what is done.
+export function ring(done, total) {
+  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), pct = total ? Math.round((done / total) * 100) : 0;
+  s.setAttribute('viewBox', '0 0 36 36'); s.setAttribute('class', 'ring'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', total ? `${pct} % done` : 'no tasks');
+  ['track', pct ? 'fill' : ''].filter(Boolean).forEach((cls) => {
+    const c = document.createElementNS(ns, 'circle');
+    c.setAttribute('class', cls); c.setAttribute('cx', 18); c.setAttribute('cy', 18); c.setAttribute('r', 15.9155);      // this radius makes the circle 100 long
+    if (cls === 'fill') c.setAttribute('stroke-dasharray', `${pct} 100`);
+    s.append(c);
+  });
+  return s;
 }
 
 // Five buttons, 1 to 5. initial is the one lit at the start.

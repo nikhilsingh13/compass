@@ -43,10 +43,3 @@ export function initCalendar() {
 }
 
 export const refreshCalendar = () => calendar && calendar.refetchEvents();
-
-// While a side panel slides open or shut (0.3 s), keep the calendar the right size.
-export function animateResize() {
-  if (!calendar) return;
-  const t0 = Date.now(), tick = () => { calendar.updateSize(); if (Date.now() - t0 < 300) requestAnimationFrame(tick); };
-  tick();
-}

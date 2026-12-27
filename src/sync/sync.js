@@ -68,7 +68,7 @@ export async function signIn() {
     setState(isOn() ? 'needs-signin' : 'off', msg);
     throw new Error(msg);
   }
-  localStorage.setItem(LS.on, '1');
+  localStorage.setItem(LS.on, '1'); asked = false;
   await syncNow();
 }
 export async function signOut() {
@@ -102,16 +102,26 @@ export async function disableE2E() {
   else throw new Error(detail || 'Could not turn encryption off. Nothing was changed.');
 }
 
-// Call once at start. If you were signed in before, try to get a token silently.
+// Ask Google quietly for a new token. Once per lapse: if Google says no, the header asks you to sign in.
+let asked = false;
+async function renew() {
+  if (asked) return;
+  asked = true;
+  try { await requestToken('none'); asked = false; } catch { setState('needs-signin'); return; }
+  await syncNow();
+}
+
+// Call once at start. After a refresh the token is usually still there; otherwise try to get one quietly.
 export function initSync() {
   if (!isOn()) return;
-  setState('needs-signin');
-  requestToken('none').then(() => syncNow()).catch(() => setState('needs-signin'));   // silent; falls back to the header chip
+  setState(hasLiveToken() && lastSync() ? 'ok' : 'syncing');
+  if (hasLiveToken()) syncNow(); else renew();
   window.addEventListener('compass-saved', () => { if (hasLiveToken()) schedule(4000); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && hasLiveToken()) schedule(500); });
   setInterval(() => {
-    if (document.hidden) return;
-    if (hasLiveToken()) syncNow(); else if (state !== 'needs-signin' && isOn()) setState('needs-signin');
+    if (document.hidden || !isOn()) return;
+    if (hasLiveToken()) syncNow();
+    else if (!document.activeElement?.matches('input, textarea, select')) renew();     // Google may open a small window for a moment: not while you type
   }, 5 * 60 * 1000);
 }
 

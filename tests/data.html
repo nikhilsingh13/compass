@@ -27,7 +27,8 @@ async function syncPhase() {
   // Fake Google sign-in and a fake Drive, to test the whole flow without a real account.
   const files = new Map(); let nextFile = 1; const out = []; let bad = 0;
   const ok = (cond, name) => { out.push((cond ? 'PASS ' : 'FAIL ') + name); if (!cond) bad++; };
-  window.google = { accounts: { oauth2: { initTokenClient: (cfg) => ({ requestAccessToken: () => setTimeout(() => cfg.callback({ access_token: 'fake', expires_in: 3600 }), 0) }), revoke() {} } } };
+  let asks = 0, refuse = false, revoked = null;
+  window.google = { accounts: { oauth2: { initTokenClient: (cfg) => ({ requestAccessToken: () => { asks++; setTimeout(() => cfg.callback(refuse ? { error: 'interaction_required' } : { access_token: 'fake', expires_in: 3600 }), 0); } }), revoke(t) { revoked = t; } } } };
   const realFetch = window.fetch;
   window.fetch = async (url, o = {}) => {
     url = String(url);
@@ -46,6 +47,15 @@ async function syncPhase() {
     ok(sync.getState() === 'off', 'starts signed out');
     await sync.signIn();
     ok(sync.getState() === 'ok' && sync.isOn(), 'sign in then sync (state=' + sync.getState() + ')');
+    // A refresh = the same modules loaded anew. The sign-in must still be there, without asking Google.
+    const auth2 = await import('../src/sync/google-auth.js?refresh'), sync2 = await import('../src/sync/sync.js?refresh'), before = asks;
+    states.length = 0; sync2.initSync(); await wait(600);
+    ok(auth2.hasLiveToken() && asks === before && sync2.getState() === 'ok' && !states.includes('needs-signin'), 'a refresh stays signed in, without asking Google (' + states.join(' ') + ', asked ' + (asks - before) + ')');
+    const kept = sessionStorage.getItem('compass.token');
+    sessionStorage.setItem('compass.token', JSON.stringify({ token: 'old', exp: Date.now() - 1 }));
+    ok(!(await import('../src/sync/google-auth.js?expired')).hasLiveToken() && !sessionStorage.getItem('compass.token'), 'an expired token is not used again');
+    sessionStorage.setItem('compass.token', '{broken'); ok(!(await import('../src/sync/google-auth.js?broken')).hasLiveToken(), 'a damaged token is ignored');
+    sessionStorage.setItem('compass.token', kept);
     const f1 = [...files.values()][0];
     ok(f1 && String.fromCharCode(...f1.slice(0, 4)) === 'CPS0', 'default upload is Google-only (plain format)');
     await sync.enableE2E('correct horse battery', 'correct horse battery');
@@ -65,7 +75,12 @@ async function syncPhase() {
     await sync.disableE2E();
     ok(!sync.isE2E() && String.fromCharCode(...[...files.values()][0].slice(0, 4)) === 'CPS0', 'turning encryption off uploads plain again');
     await sync.signOut();
-    ok(sync.getState() === 'off' && !sync.isOn(), 'sign out');
+    await wait(20); ok(sync.getState() === 'off' && !sync.isOn() && !sessionStorage.getItem('compass.token') && revoked === 'fake', 'sign out removes the token here and at Google');
+    localStorage.setItem('compass.sync.on', '1'); refuse = true; const n = asks;      // signed in before, but Google wants you to sign in again
+    const { forgetToken } = await import('../src/sync/google-auth.js'); forgetToken();
+    const sync3 = await import('../src/sync/sync.js?lapsed'); sync3.initSync(); await wait(300);
+    ok(asks === n + 1 && sync3.getState() === 'needs-signin', 'when Google refuses, it asks once and then shows Sign in');
+    localStorage.removeItem('compass.sync.on');
   } catch (e) { ok(false, 'exception: ' + e.message); }
   finish('sync', out, bad);
 }
@@ -91,7 +106,7 @@ async function syncPhase() {
       ok(d.directions.length === 1 && d.goals[0].directionId === 'd1', 'directions and goals');
       ok(d.days.length === 1 && d.days[0].sleep === 7.5, 'days');
       ok(d.sessions.length === 1 && d.sessions[0].minutes === 25, 'sessions');
-      const s = { tasks: d.tasks.slice(), directions: d.directions, goals: d.goals, days: d.days, sessions: d.sessions };
+      const s = { tasks: d.tasks.slice(), directions: d.directions, goals: d.goals, days: d.days, journal: d.journal, sessions: d.sessions };
       s.tasks[0] = { ...s.tasks[0], title: 'Renamed' };           // edit
       s.tasks = s.tasks.filter((t) => t.id !== 'a2');               // delete
       s.tasks.push({ id: 'a3', title: 'New', notes: '', due: null, goalId: null, done: false, created: 'x', starred: true, repeat: 'weekly:1,3' }); // add (starred)
@@ -131,6 +146,7 @@ async function syncPhase() {
       ok(d.tasks.find((t) => t.id === 'a3').starred === true, 'a star survives reload');
       ok(d.tasks.find((t) => t.id === 'a3').repeat === 'weekly:1,3', 'a repeat rule survives reload');
       ok(d.days.length === 1 && d.sessions.length === 1, 'days and sessions survive reload');
+      ok(d.journal.length === 1 && d.journal[0].id === 'day-2026-12-01' && d.journal[0].mood === 3, 'the old mood is now a journal entry, and survives reload (' + JSON.stringify(d.journal) + ')');
     }
   } catch (e) { ok(false, 'exception: ' + e.message); }
   finish(phase, out, bad);

@@ -32,8 +32,6 @@ export function row(t, showDate) {
   return li;
 }
 
-export const newestFirst = (a, b) => String(b.created || '').localeCompare(String(a.created || ''));
-
 // Long lists are shown a page at a time. draw(item) returns the <li> for one item.
 export function pager(items, size, draw) {
   const box = el('div'), ul = el('ul', 'tasks'), nav = el('div', 'pager'), label = el('span');

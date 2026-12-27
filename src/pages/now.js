@@ -1,74 +1,136 @@
-// The Now page: the time, the next task, and today's plan.
-import { el, button } from '../ui/dom.js';
-import { addForm } from '../ui/widgets.js';
-import { buildTree, pager, newestFirst, starFirst, starButton } from '../ui/lists.js';
-import { openEdit } from '../ui/edit-dialog.js';
+// The Today page: the time and date, one task at a time (with arrows through all the others), and the rest of today.
+import { el, button, iconBtn, icon } from '../ui/dom.js';
+import { row } from '../ui/lists.js';
 import { state } from '../core/state.js';
-import { addTask, moveTask } from '../core/model.js';
+import { makeFirst, markDone, lastEntry } from '../core/model.js';
 import { settings } from '../core/settings.js';
-import { todayStr, timeStr } from '../core/dates.js';
+import { todayStr, ymd } from '../core/dates.js';
+import { todayOrder, browseOrder, dayFacts, usualMinutes } from '../core/brief.js';
+import { currentPage, refresh } from '../core/router.js';
+import { metricFrom } from '../connectors/index.js';
+import { advice, onHelperChange } from '../connectors/helper.js';
+import { onWeatherChange } from '../connectors/weather.js';
+import { placeLine } from '../features/conditions.js';
+import { setBar } from '../features/sidebars.js';
 import { focusOn, stopFocus, focusStatus, onFocusChange } from '../features/focus/timer.js';
 
-export const wide = true;
+const SHOWN = 3;
+let showAll = false;
+let looking = null, first = null;      // the task the arrows brought up (null: the one that is due now), and today's first task when they did
+
+const pickOwn = ({ mood, note }) => ({ mood, note: note && note.slice(0, 200) });
+function facts(today) {
+  const v = (metric) => metricFrom(today, metric)?.v ?? null;
+  return dayFacts({ hours: v('sleep.hours'), score: v('sleep.score'), battery: v('body.battery'), quality: v('sleep.quality'), ...pickOwn(lastEntry(today) || {}) });
+}
+
+// Every open task in the order of the arrows, and the one to show.
+function where() {
+  const today = todayStr(), due = todayOrder(state.tasks, today), all = browseOrder(state.tasks, today), f = focusStatus();
+  if (first !== (due[0] || {}).id) { first = (due[0] || {}).id; looking = null; }     // your plan changed: back to the top
+  const focused = (f.focusing || f.paused) && all.find((t) => t.id === f.task);
+  return { today, due, all, f, focused, t: all.find((t) => t.id === looking) || focused || all[0] };
+}
+function step(n) {
+  const { all, t } = where();
+  if (all.length < 2) return;
+  looking = all[(all.indexOf(t) + n + all.length) % all.length].id;
+  redrawOne();
+}
+
+function whenLabel(t, today, due) {
+  const day = (d) => new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), soon = new Date();
+  soon.setDate(soon.getDate() + 1);
+  if (t.due === today) return 'Today';
+  if (t.due && t.due < today) return `Overdue since ${day(t.due)}`;
+  const label = !t.due ? 'No date yet' : t.due === ymd(soon) ? 'Planned for tomorrow' : `Planned for ${day(t.due)}`;
+  return due.length ? label : `Nothing left for today · ${label}`;
+}
+
+function oneThing() {
+  const { today, due, all, f, focused, t } = where(), box = el('section', 'one');
+  box.id = 'one';
+  if (!t) {
+    const any = state.tasks.some((x) => x.done && x.due === today);
+    box.append(el('p', 'title', any ? 'Today is done.' : 'Nothing planned yet.'), el('p', 'say', any ? 'Rest, or add what comes next with the + in the corner.' : 'Add something with the + in the corner.'));
+    return box;
+  }
+  const current = focused === t, usual = usualMinutes(t.id, state.sessions), actions = el('div', 'actions');
+  box.append(el('p', 'k', !current ? whenLabel(t, today, due) : `${f.focusing ? 'Focusing' : 'Paused'} · ${f.minutes} min`), el('p', 'title', t.title));
+  if (current) {
+    if (f.paused) actions.append(button('Resume', () => focusOn(t.id), 'primary'));
+    actions.append(button('Stop', stopFocus, f.focusing ? 'primary' : ''), button('Done', () => { stopFocus(); markDone(t, true); }));
+  } else {
+    const say = el('div', 'say'), begin = button('Begin', null, 'primary');
+    const start = (minutes) => { looking = null; focusOn(t.id, minutes); setBar('left', true); };
+    begin.onclick = () => start();
+    if (settings.now.ai) {
+      setTimeout(async () => {                             // a short wait, so tasks you only pass by are not asked about
+        if (!box.isConnected) return;
+        const others = due.filter((x) => x !== t), a = await advice([t, ...others].slice(0, 6).map((x) => x.title), facts(today));
+        if (!a) return;                                    // null without a model
+        if (a.line) say.prepend(el('p', null, a.line));
+        const lighter = a.pick > 0 && others[a.pick - 1];
+        if (lighter) {
+          const other = el('p', 'k', `Too much today? Lighter: ${lighter.title} `);
+          other.append(button('Do this first', () => makeFirst(lighter)));
+          say.append(other);
+        }
+        if (a.minutes) { begin.title = `Focus for ${a.minutes} minutes`; begin.onclick = () => start(a.minutes); }
+      }, 250);
+    }
+    if (usual) say.append(el('p', 'k', `Usually about ${usual} min.`));
+    box.append(say);
+    actions.append(begin, button('Done', () => markDone(t, true)));
+    if (all.length > 1) actions.append(button('Not now', () => { if (t === due[0] && due.length > 1) makeFirst(due[1]); else step(1); }));
+  }
+  if (all.length > 1) {
+    const arrows = el('span', 'arrows'), arrow = (name, title, n) => { const b = iconBtn('', title, () => { step(n); document.querySelector(`#one [title="${title}"]`).focus(); }); b.append(icon(name)); return b; };
+    arrows.append(arrow('left', 'Previous task', -1), arrow('right', 'Next task', 1));
+    actions.append(arrows);
+  }
+  box.append(actions);
+  return box;
+}
+
+function restOfToday() {
+  const today = todayStr(), due = todayOrder(state.tasks, today);
+  const box = el('section', 'rest'), done = state.tasks.filter((t) => t.done && t.due === today), others = due.slice(1);
+  if (!others.length && !done.length) return box;
+  const ul = el('ul', 'tasks');
+  (showAll ? others : others.slice(0, SHOWN)).forEach((t) => {
+    const li = row(t, t.due < today), up = iconBtn('↑', 'Make this the one thing', () => makeFirst(t));
+    li.append(up); ul.append(li);
+  });
+  if (showAll || !others.length) done.forEach((t) => ul.append(row(t)));
+  box.append(el('h3', null, others.length ? 'Then' : 'Done today'), ul);
+  const hidden = Math.max(0, others.length - SHOWN);
+  if (hidden || (done.length && others.length)) {
+    const label = showAll ? 'Show less' : [hidden && `${hidden} more`, done.length && `${done.length} done`].filter(Boolean).join(' · ');
+    box.append(button(label, () => { showAll = !showAll; refresh(); }, 'quiet'));
+  }
+  return box;
+}
 
 export function render(root) {
-  const today = todayStr();
-  const plan = state.tasks.filter((t) => t.due && (t.due < today ? !t.done : t.due === today));
-  const done = plan.filter((t) => t.done).length;
-  const open = plan.filter((t) => !t.done).sort((a, b) => starFirst(a, b) || a.due.localeCompare(b.due));
-
-  // The island: the day at a glance
-  const island = el('div', 'island'), clock = el('div', 'isl-time'), big = el('div', 'big', timeStr());
-  big.id = 'now-time';
-  clock.append(big, el('div', 'muted', new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })));
-  island.append(clock);
-  if (settings.now.next) {
-    const box = el('div', 'next');
-    box.id = 'now-next';
-    drawNext(box, open, plan.length);
-    island.append(box);
-  }
-
-  // Today's plan
-  const card = el('div', 'card'), head = el('div', 'head'), ring = el('div', 'ring');
-  ring.style.background = `conic-gradient(var(--accent) ${plan.length ? (done / plan.length) * 360 : 0}deg, var(--line) 0)`;
-  ring.append(el('span', null, `${done}/${plan.length}`));
-  head.append(el('span', 'name', 'Today\'s plan'), ring);
-  card.append(head, addForm('today-add', 'Add a task for today, press Enter', (v) => addTask(v, today)), buildTree(plan, null, true));
-
-  const pool = state.tasks.filter((t) => !t.done && !t.due);
-  if (pool.length) {
-    card.append(el('h3', null, 'Pick from your tasks'));
-    card.append(pager(pool.slice().sort((a, b) => starFirst(a, b) || newestFirst(a, b)), 5, (t) => {
-      const li = el('li'), title = el('span', 't', t.title);
-      title.onclick = () => openEdit(t.id);
-      li.append(title, starButton(t), button('Add to today', () => moveTask(t, today)));
-      return li;
-    }));
-  }
-  root.append(island, card);
+  const low = el('div', 'low');
+  low.append(restOfToday());
+  root.append(placeLine(), oneThing(), low);
 }
 
-// "Next up": the task being focused on (with minutes so far and Stop), else the first open task of today.
-function drawNext(box, open, planned) {
-  const f = focusStatus(), next = state.tasks.find((t) => t.id === f.task && !t.done && (f.focusing || f.paused)) || open[0];
-  box.replaceChildren();
-  if (!next) { box.append(el('span', 'k', planned ? 'Everything planned is done. Nice.' : 'Nothing planned yet. Add what you intend to do today.')); return; }
-  const mine = next.id === f.task;
-  if (mine && f.focusing) box.append(el('span', 'k', 'Focusing'), el('span', 'nt', next.title), el('span', 'muted', `${f.minutes} min`), button('Stop', stopFocus));
-  else if (mine && f.paused) box.append(el('span', 'k', 'Paused'), el('span', 'nt', next.title), el('span', 'muted', `${f.minutes} min`), button('Resume', () => focusOn(next.id), 'primary'), button('Stop', stopFocus));
-  else box.append(el('span', 'k', 'Next up'), el('span', 'nt', next.title), button('Focus on this', () => focusOn(next.id), 'primary'));
-}
-// When the timer starts, stops or another minute passes, redraw only the "Next up" box (not the whole page).
-onFocusChange(() => {
-  const box = document.getElementById('now-next');
-  if (!box) return;
-  const today = todayStr();
-  const open = state.tasks.filter((t) => t.due && !t.done && t.due <= today).sort((a, b) => starFirst(a, b) || a.due.localeCompare(b.due));
-  drawNext(box, open, state.tasks.some((t) => t.due === today) || open.length);
-});
-
-// Keep the big clock ticking while the Now page is showing.
-export function initNowClock() {
-  setInterval(() => { const e = document.getElementById('now-time'); if (e) e.textContent = timeStr(); }, 10000);
+// Redraw only the parts that changed by themselves, so what you are typing is never lost.
+function redrawOne() { const old = document.getElementById('one'); if (old) old.replaceWith(oneThing()); }
+function redrawLine() { const old = document.querySelector('#view-today .when'); if (old) old.replaceWith(placeLine()); }
+export function initNow() {
+  onFocusChange(redrawOne);
+  onHelperChange(redrawOne);
+  onWeatherChange(redrawLine);
+  document.addEventListener('keydown', (e) => {
+    if (currentPage() !== 'today' || e.target.closest?.('input, textarea, select, dialog, [role=menu]') || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1);
+  });
+  const clock = () => { redrawLine(); setTimeout(clock, 60000 - Date.now() % 60000); };     // right as the minute changes
+  clock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) redrawLine(); });
+  let day = todayStr();                            // left open overnight: start the new day
+  setInterval(() => { if (day !== todayStr()) { day = todayStr(); if (currentPage() === 'today') refresh(); } }, 60000);
 }

@@ -7,13 +7,13 @@ cd "$(dirname "$0")/.." || exit 1
 must_ignore=(
   "compass-backup-2026-12-08.json" "compass-backup-2026-12-08 (1).json"
   "garmin-export/anything.json" "export.zip" "sleep.csv" "activity.fit" "run.gpx" "run.tcx"
-  "private/notes.txt" "data/days.json"
+  "notes.txt" "tasks.xlsx" "inbox.mbox" "Screenshot From today.png" "private/notes.txt" "data/days.json"
   ".env" ".env.local" "client_secret_1.json" "google-services.json"
   "key.pem" "id_rsa" "my.keystore" "app.apk"
   "node_modules/x" "android/app/build/x" ".claude/settings.local.json"
 )
 must_keep=(
-  ".env.example" "app.js" "index.html" "style.css" "vendor/fullcalendar.min.js"
+  ".env.example" "app.js" "index.html" "style.css" "vendor/fullcalendar.min.js" "vendor/roboto/OFL.txt"
   "manifest.json" "package.json" "capacitor.config.json" "README.md" ".gitignore"
   "scripts/check-gitignore.sh"
 )

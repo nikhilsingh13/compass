@@ -27,6 +27,7 @@ export function refresh() {
 }
 
 export function go(name) {
+  if (name === 'directions') name = 'tasks';      // Goals used to be a page of its own
   if (!(name in pages)) name = 'today';    // Now is the home page
   current = name;
   Object.keys(pages).forEach((v) => { $('view-' + v).hidden = v !== name; });

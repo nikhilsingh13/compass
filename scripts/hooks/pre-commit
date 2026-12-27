@@ -17,14 +17,14 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -z "$staged" ] && exit 0
 
 # 2. Files that must never be committed.
-bad=$(echo "$staged" | grep -Ei '(^|/)(private|data)/|compass-backup|\.(zip|fit|csv|pem|key|env|sqlite|sqlite3|db)$|client_secret|\.env' || true)
+bad=$(echo "$staged" | grep -Ei '(^|/)(private|data)/|compass-backup|\.(zip|fit|csv|xlsx|ics|eml|mbox|pem|key|env|sqlite|sqlite3|db)$|client_secret|\.env' || true)
 [ -n "$bad" ] && say "forbidden files staged:"$'\n'"$bad"
 
 # 3. Secret-looking content in the staged text (vendor/ is third-party, skipped).
 text=$(echo "$staged" | grep -v -e '^vendor/' -e '^scripts/hooks/' || true)
 if [ -n "$text" ]; then
   hits=$(echo "$text" | while read -r f; do
-    git show ":$f" 2>/dev/null | grep -I -n -E 'GOCSPX-|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{20,}|github_pat_|sk-[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|/home/[a-z]+/' | sed "s|^|$f:|"
+    git show ":$f" 2>/dev/null | grep -I -n -E 'GOCSPX-|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|sk-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|gsk_[A-Za-z0-9]{20,}|xox[abprs]-|AKIA[0-9A-Z]{16}|ya29\.|eyJ[A-Za-z0-9_-]{20,}\.|\b[0-9a-f]{40,}\b|[A-Za-z0-9._%+-]+@(gmail|googlemail|outlook|hotmail|live|yahoo|icloud|proton|protonmail)\.|-----BEGIN [A-Z ]*PRIVATE KEY|/home/[a-z]+/' | sed "s|^|$f:|"
   done)
   [ -n "$hits" ] && say "secret or personal path in staged text:"$'\n'"$hits"
 
