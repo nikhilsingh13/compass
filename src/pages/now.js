@@ -12,7 +12,7 @@ import { metricFrom } from '../connectors/index.js';
 import { advice, onHelperChange } from '../connectors/helper.js';
 import { onWeatherChange } from '../connectors/weather.js';
 import { placeLine } from '../features/conditions.js';
-import { setBar } from '../features/sidebars.js';
+import { setBar, small } from '../features/sidebars.js';
 import { focusOn, stopFocus, focusStatus, onFocusChange } from '../features/focus/timer.js';
 
 const SHOWN = 3;
@@ -67,7 +67,7 @@ function oneThing() {
     actions.append(button('Stop', stopFocus, f.focusing ? 'primary' : ''), button('Done', () => { stopFocus(); markDone(t, true); }));
   } else {
     const say = el('div', 'say'), begin = button('Begin', null, 'primary');
-    const start = (minutes) => { looking = null; focusOn(t.id, minutes); setBar('left', true); };
+    const start = (minutes) => { looking = null; focusOn(t.id, minutes); if (!small()) setBar('left', true); };       // on a phone the closed row already shows the time
     begin.onclick = () => start();
     if (settings.now.ai) {
       setTimeout(async () => {                             // a short wait, so tasks you only pass by are not asked about

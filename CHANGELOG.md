@@ -3,6 +3,9 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.5.4
+- Today on a phone: Focus and Your day are one row each, closed until you press them, and everything sits closer together.
+
 ## 0.5.3
 - Journal: nothing is open until you press an entry; press it again to close it. On a phone the entries are small cards, and an open one has a way back.
 - Tasks on a phone: the three numbers at the top take much less room.

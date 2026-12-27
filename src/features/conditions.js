@@ -10,6 +10,7 @@ import { go } from '../core/router.js';
 import { metricFrom } from '../connectors/index.js';
 import { helper, onHelperChange } from '../connectors/helper.js';
 import { weatherNow, weatherText, daylight, fetchWeather, onWeatherChange } from '../connectors/weather.js';
+import { phone } from '../connectors/place.js';
 import { openSettings } from '../pages/settings.js';
 import { sunTimes } from './sky.js';
 
@@ -33,7 +34,7 @@ export function placeLine() {
   fetchWeather();
   if (wx && settings.now.weather) { parts.push(`${Math.round(wx.temp)}°`); if (settings.weather.place) parts.push(settings.weather.place); }
   const line = el('p', 'when', parts.join(' · '));
-  if (settings.weather.auto && settings.weather.place) line.title = 'Place name © OpenStreetMap contributors';
+  if (settings.weather.auto && settings.weather.place && !phone) line.title = 'Place name © OpenStreetMap contributors';
   return line;
 }
 

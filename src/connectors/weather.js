@@ -5,7 +5,7 @@ import { addForm } from '../ui/widgets.js';
 import { settings, saveSettings } from '../core/settings.js';
 import { readJSON, writeJSON } from '../core/storage.js';
 import { refresh } from '../core/router.js';
-import { arrive } from './place.js';
+import { arrive, phone } from './place.js';
 
 const KEY = 'compass.weather';
 let wx = readJSON(KEY, null), busy = false, errAt = 0, err = '';
@@ -75,7 +75,8 @@ function pane(p) {
     (v) => { w.enabled = v; saveSettings(); refresh(); if (v) fetchWeather(true); }));
   p.append(note(w.lat != null ? `Location: ${w.place || 'your location'} (${w.lat}, ${w.lon})` : 'Location: not set yet.'));
 
-  if (w.auto) {
+  if (w.auto && phone) p.append(note('With "Use my location", Android turns your approximate position into the name of the city. It may ask Google for that.'));
+  else if (w.auto) {
     const credit = note('With "Use my location", the helper on your computer asks OpenStreetMap for the name of the place, with your position rounded to about 100 m. Place names © '), a = el('a', null, 'OpenStreetMap contributors');
     a.href = 'https://www.openstreetmap.org/copyright'; a.target = '_blank'; a.rel = 'noopener';
     credit.append(a, '.'); p.append(credit);

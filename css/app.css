@@ -255,10 +255,17 @@ button.quiet { border: 0; background: none; color: var(--muted); padding-left: 0
 @media (max-width: 800px) {
   /* Today scrolls as one page: the task, then Focus, then Your day */
   body[data-page="today"] main { flex-direction: column; overflow-y: auto; } body:not([data-page="today"]) .bar-side { display: none; }
-  #view-today { order: -1; flex: none; overflow: visible; min-height: calc(100dvh - 130px); padding: 12px 20px 20px; }
-  .bar-side, #bar-right, .bar-side .full, #bar-right .full { width: 100%; } .bar-side, #bar-right { padding: 0 20px 16px; overflow: visible; }
+  #view-today { order: -1; flex: none; overflow: visible; min-height: calc(100dvh - 210px - var(--phone-top, 0px) - var(--phone-bottom, env(safe-area-inset-bottom))); padding: 8px 20px 12px; gap: 16px; }
+  .bar-side, #bar-right, .bar-side .full, #bar-right .full { width: 100%; } .bar-side, #bar-right { padding: 0 20px; overflow: visible; }
   #stars { transform: scaleY(.6); }
-  .bar-side .flat, #btn-full { display: none !important; }
+  #btn-full { display: none !important; }
+  /* Focus and Your day: one row each. The whole row can be pressed; closed, it still shows the time or the numbers */
+  .bar-side { position: relative; border-top: 1px solid var(--line); } .bar-side:not(.shut) { padding-bottom: 14px; }
+  .bhead { min-height: 47px; justify-content: flex-start; gap: 2px; } .bhead span { order: -1; } .bhead .flat { width: 32px; } .bhead .flat::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 47px; }
+  .bhead .flat svg.i { width: 16px; height: 16px; } #bar-left .flat svg.i, #bar-right:not(.shut) .flat svg.i { transform: rotate(-90deg); } #bar-right .flat svg.i, #bar-left:not(.shut) .flat svg.i { transform: rotate(90deg); }
+  .bar-side.shut .full > :not(.bhead, #checkin) { display: none; } .bar-side.shut #checkin { margin: 0 0 12px; }
+  .bar-side.shut .strip { display: flex; flex-direction: row; gap: 16px; position: absolute; top: 0; left: 130px; right: 88px; height: 47px; overflow: hidden; pointer-events: none; }
+  .bar-side.shut .strip button { display: flex; align-items: center; gap: 5px; width: auto; min-height: 47px; flex: none; } .strip button svg.i { width: 17px; height: 17px; } .strip small { font-size: 14px; font-variant-numeric: tabular-nums; } #bar-left .strip svg, #day-strip > [data-bar] { display: none !important; }
   .one .title { font-size: 23px; } .one .actions > button { padding: 0 14px; } .arrows { margin-left: auto; }
   .icon { min-width: 40px; min-height: 40px; }
   .mind .tasks li { flex-wrap: wrap; } .mind .tasks li input { flex: 1 0 100%; } .mind .tasks li select { flex: 1; }
