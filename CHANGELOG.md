@@ -3,6 +3,12 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.5.3
+- Journal: nothing is open until you press an entry; press it again to close it. On a phone the entries are small cards, and an open one has a way back.
+- Tasks on a phone: the three numbers at the top take much less room.
+- Choosing a place turns the weather on, so sunrise and sunset are right at once.
+- Tick boxes in Settings are large enough for a thumb on a phone.
+
 ## 0.5.2
 - Important: when the database could not be opened (a second tab, or a page that was just closing), SQLite could in rare cases delete it. Now it is always kept.
 - The laptop and the phone app no longer overwrite each other's Garmin and Withings numbers back and forth.

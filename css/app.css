@@ -263,6 +263,8 @@ button.quiet { border: 0; background: none; color: var(--muted); padding-left: 0
   .icon { min-width: 40px; min-height: 40px; }
   .mind .tasks li { flex-wrap: wrap; } .mind .tasks li input { flex: 1 0 100%; } .mind .tasks li select { flex: 1; }
 }
+/* Tick boxes with words, large enough for a thumb; the words can be pressed too */
+@media (max-width: 800px) { label.check { min-height: 44px; } label.check input[type="checkbox"] { flex: none; width: 24px; height: 24px; margin: 0 6px 0 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .seg { display: flex; gap: 6px; }
 .seg button { flex: 1; padding: 7px 0; }
@@ -330,8 +332,23 @@ details.card summary { cursor: pointer; font-weight: 500; margin-bottom: 8px; }
 .jtree ul { list-style: none; margin: 0 0 10px 11px; padding: 0; border-left: 1px solid var(--line); } .jtree li { position: relative; padding-left: 16px; } .jtree li::before { content: ""; position: absolute; left: 0; top: 18px; width: 12px; border-top: 1px solid var(--line); }
 .jtree .branch, .jtree .leaf { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; border: 0; background: none; text-align: left; padding: 5px 8px; } .jtree .branch::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--accent); } .jtree .branch[aria-expanded=false]::before { background: none; box-shadow: 0 0 0 1.5px var(--accent); }
 .jtree span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .jtree small { color: var(--muted); } .jtree .leaf { color: var(--muted); font-size: 14px; } .jtree .leaf svg.i { width: 18px; height: 18px; flex: none; } .jtree .leaf:hover, .jtree .leaf[aria-current] { color: var(--text); } .jtree .leaf[aria-current] { background: var(--panel); }
+.jtree .preview, .reader .back { display: none; }
 .topics { display: flex; align-items: center; gap: 8px; margin: 18px 0 12px; } .page .topics input { flex: 1; border-color: transparent; background: none; } .page .topics input:is(:hover, :focus) { border-color: var(--line); } .reader .actions { margin-bottom: 10px; }
 .md { font-size: 16px; line-height: 1.65; overflow-wrap: anywhere; } .md p, .md blockquote { white-space: pre-line; margin: 10px 0; } .md :is(h3, h4, h5, h6) { margin: 18px 0 6px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text); font-size: 17px; } .md h3 { font-size: 21px; } .md h4 { font-size: 18px; }
 .md :is(ul, ol) { margin: 8px 0; padding-left: 24px; } .md li.check { list-style: none; margin-left: -22px; } .md blockquote { margin-left: 0; padding-left: 14px; border-left: 2px solid var(--line); color: var(--muted); } .md a { color: inherit; text-underline-offset: 3px; } .md strong { font-weight: 500; } .md hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .md code { font-size: 14px; background: var(--bg); border-radius: 5px; padding: 1px 5px; } .md pre { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; } .md pre code { background: none; padding: 0; }
-@media (max-width: 800px) { .journal { grid-template-columns: minmax(0, 1fr); } .journal .reader { order: -1; } #add { right: 16px; bottom: 76px; } #nav button { padding-inline: 6px; } }
+@media (max-width: 800px) { .journal { grid-template-columns: minmax(0, 1fr); } #add { right: 16px; bottom: 76px; } #nav button { padding-inline: 6px; } }
+/* The three numbers on Tasks, on a phone: two side by side, then the finished ones with their graph on the right */
+@media (max-width: 800px) {
+  #view-tasks .numbers { grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; } .numbers .tile { padding: 9px 14px; border-radius: 14px; min-width: 0; } .numbers .wbig { font-size: 22px; margin-top: 0; } .numbers .src { margin-top: 0; }
+  .numbers .tile:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; } .numbers .tile:last-child > * { grid-column: 1; } .numbers .tile:last-child .spark { grid-area: 1 / 2 / 4 / 3; height: auto; margin: 4px 0; }
+  #view-tasks .controls { margin-top: 14px; }
+}
+/* Journal on a phone: small cards; the open entry has the page to itself */
+@media (max-width: 800px) {
+  .jtree ul { margin: 4px 0 14px; border: 0; display: grid; gap: 8px; } .jtree li { padding: 0; } .jtree li::before { display: none; }
+  .jtree .leaf { flex-wrap: wrap; gap: 2px 10px; min-height: 48px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--text); font-size: 15px; }
+  .jtree .leaf .preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; flex: 1 0 100%; font-size: 13px; color: var(--muted); }
+  .jtree .leaf.more { background: none; border-color: transparent; color: var(--muted); } .faces { margin-left: 8px; } .faces button { padding: 8px; }
+  .reading :is(.jtree, .controls, .page-title) { display: none; } .reader .back { display: block; border: 0; background: none; padding: 8px 0; min-height: 44px; color: var(--muted); } .reading .journal { margin-top: 0; }
+}

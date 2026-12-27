@@ -11,7 +11,7 @@ const OLD = 'Current location';              // what versions before 0.4.0 store
 
 export async function arrive({ latitude, longitude }) {
   const w = settings.weather, lat = Math.round(latitude * 10) / 10, lon = Math.round(longitude * 10) / 10;
-  if (!w.auto || w.lat !== lat || w.lon !== lon) { Object.assign(w, { auto: true, lat, lon, place: '' }); saveSettings(); fetchWeather(true); refresh(); }
+  if (!w.enabled || !w.auto || w.lat !== lat || w.lon !== lon) { Object.assign(w, { enabled: true, auto: true, lat, lon, place: '' }); saveSettings(); fetchWeather(true); refresh(); }
   const name = await placeName(latitude, longitude);
   if (name && w.auto && w.lat === lat && w.lon === lon && name !== w.place) { w.place = name; saveSettings(); refresh(); }
 }
@@ -22,7 +22,7 @@ async function follow() {
   if (!helper.on || !w.enabled || !w.auto || document.hidden || Date.now() - looked < EVERY || !navigator.geolocation) return;
   looked = Date.now();
   try { if ((await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return; } catch { return; }
-  navigator.geolocation.getCurrentPosition((p) => arrive(p.coords), () => { /* keep the last name */ }, { timeout: 20000, maximumAge: 10 * 60 * 1000 });
+  navigator.geolocation.getCurrentPosition((p) => { if (w.enabled && w.auto) arrive(p.coords); }, () => { /* keep the last name */ }, { timeout: 20000, maximumAge: 10 * 60 * 1000 });
 }
 
 export function initPlace() {

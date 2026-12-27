@@ -47,13 +47,14 @@ async function settings(name) { await go('settings'); [...D.querySelectorAll('.s
     D.querySelector('#one .actions .primary').click(); await wait(200); ok(text('#pomo-time') === '15:00' || text('#pomo-time') === '14:59', 'Begin uses the suggested minutes', text('#pomo-time')); D.getElementById('pomo-reset').click(); await wait(200);
     // What's on your mind: write, check, change, add
     const write = async (t) => { D.getElementById('btn-add').click(); [...D.querySelectorAll('#add-menu button')].find((b) => /Journal/.test(b.textContent)).click(); const a = D.getElementById('q-text'); a.value = t; a.oninput(); D.getElementById('q-mind').requestSubmit(); await wait(600); await go('journal'); };
-    const find = async () => { [...D.querySelectorAll('.mind button')].find((b) => b.textContent === 'Find tasks in this').click(); await wait(400); };
+    const press = async (words = '') => { [...D.querySelectorAll('.jtree .leaf')].find((b) => b.textContent.includes(words)).click(); await wait(150); };
+    const find = async (words) => { await press(words); [...D.querySelectorAll('.mind button')].find((b) => b.textContent === 'Find tasks in this').click(); await wait(400); };
     await write('passports!! then gifts, maybe a film');
     ok(/^Travel1/.test(text('.jtree')) && !/Not sorted/.test(text('.jtree')), 'the model gives the entry its topic', text('.jtree'));
-    await find();
+    await find('passports');
     const titles = () => [...D.querySelectorAll('.mind li input')].map((i) => i.value).join('|');
     ok(titles() === 'Renew passports|Order gifts|See a film', 'the model sorts the text into a list to check', titles());
-    await go('today'); ok(!/Renew passports/.test(text('#one')), 'nothing is added before you say so'); await go('journal');
+    await go('today'); ok(!/Renew passports/.test(text('#one')), 'nothing is added before you say so'); await go('journal'); ok(!D.querySelector('.reader'), 'an entry is closed again after you left the page'); await press();
     D.querySelectorAll('.mind li')[1].querySelector('button').click(); await wait(150);
     ok(titles() === 'Order gifts|Renew passports|See a film', 'move up', titles());
     [...D.querySelectorAll('.mind button')].find((b) => b.textContent === 'Add these').click(); await wait(300);
@@ -99,7 +100,7 @@ async function settings(name) { await go('settings'); [...D.querySelectorAll('.s
     await pretend({}); await open();
     ok(/4.5 h/.test(text('#day-cards')), 'without the helper the saved numbers stay');
     ok(!/fifteen/.test(text('#one')) && !/mail/.test(text('#day-cards')) && /Order gifts/.test(text('#one')), 'without the helper: no advice, no mail, your order stays');
-    await write('buy milk, call the bank'); ok(/Not sorted yet/.test(text('.jtree')), 'without the helper an entry waits to be sorted', text('.jtree')); await find();
+    await write('buy milk, call the bank'); ok(/Not sorted yet/.test(text('.jtree')), 'without the helper an entry waits to be sorted', text('.jtree')); await find('buy milk');
     ok(titles() === 'Buy milk|Call the bank', 'without the helper the text is split by simple rules', titles());
     ok(/through sync/.test(await settings('Garmin')) && /Needs the helper/.test(await settings('Ghostfolio')), 'settings explain what is needed');
   } catch (e) { ok(false, 'exception: ' + e.stack); }

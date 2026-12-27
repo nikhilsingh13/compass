@@ -70,7 +70,7 @@ function pane(p) {
   const w = settings.weather, msg = note(lastMsg);
   msgEl = msg;
   const say = (t) => { lastMsg = t; if (msgEl) msgEl.textContent = t; };   // writes to the pane that is on screen now
-  const choose = (lat, lon, place) => { w.lat = lat; w.lon = lon; w.place = place; w.auto = false; saveSettings(); fetchWeather(true); refresh(); };
+  const choose = (lat, lon, place) => { w.lat = lat; w.lon = lon; w.place = place; w.auto = false; w.enabled = true; saveSettings(); fetchWeather(true); refresh(); };
   p.append(checkRow('Turn on weather (sends a rounded location, about 10 km, and your IP address to open-meteo.com)', w.enabled,
     (v) => { w.enabled = v; saveSettings(); refresh(); if (v) fetchWeather(true); }));
   p.append(note(w.lat != null ? `Location: ${w.place || 'your location'} (${w.lat}, ${w.lon})` : 'Location: not set yet.'));

@@ -16,7 +16,7 @@ const matches = { all: () => true, open: (t) => !t.done, done: (t) => t.done, un
 let filter = 'open', query = '', view = 'goals';       // remembered while the app is open
 
 function numbers(today) {
-  const box = el('div', 'tiles'), { open, finished } = taskCounts(state.tasks, today), planned = state.tasks.filter((t) => !t.done && t.due);
+  const box = el('div', 'tiles numbers'), { open, finished } = taskCounts(state.tasks, today), planned = state.tasks.filter((t) => !t.done && t.due);
   const tile = (label, n, line, ...more) => { const t = el('div', 'tile'); t.append(el('span', 'k', label), el('div', 'wbig', n.toLocaleString('en')), el('div', 'src', line), ...more); box.append(t); };
   const late = planned.filter((t) => t.due < today).length, days = finishedPerDay(state.tasks, lastDays(14).map(ymd)), week = days.slice(-7).reduce((a, b) => a + b, 0);
   tile('Today', planned.filter((t) => t.due === today).length, late ? `${late.toLocaleString('en')} from earlier days` : 'nothing left from earlier');
