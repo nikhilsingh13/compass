@@ -1,8 +1,8 @@
 // Ways to show lots of tasks: one task row, a pager for long lists, and the Direction > Goal > Task tree.
 import { el, button } from './dom.js';
 import { openEdit } from './edit-dialog.js';
-import { markDone, toggleStar, goalById, directionById } from '../core/model.js';
-import { todayStr } from '../core/dates.js';
+import { markDone, toggleStar, moveTask, goalById, directionById } from '../core/model.js';
+import { todayStr, shortDate } from '../core/dates.js';
 import { describe } from '../core/repeat.js';
 
 // Sorting: starred tasks first. Sorting is stable, so the existing order is kept inside each group.
@@ -16,7 +16,23 @@ export function starButton(t) {
   return b;
 }
 
-// One task as a list item: checkbox, title (click to edit), a star, and optionally its due date.
+// A date you can press to pick another one. The browser's own calendar opens; "Clear" there takes the date away.
+export function dateButton(t, label, cls) {
+  const box = el('span', cls), pick = el('input');
+  pick.type = 'date'; pick.value = t.due || ''; pick.tabIndex = -1; pick.setAttribute('aria-hidden', 'true');
+  pick.onchange = () => { if (pick.value || !t.repeat) moveTask(t, pick.value || null); };      // a repeating task always has a date
+  const b = button(label, () => { try { pick.showPicker(); } catch { openEdit(t.id); } }, 'date');
+  b.title = 'Change the date'; box.append(b, pick);
+  return box;
+}
+
+// "Direction › Goal" of a task, or '' without a goal.
+export function goalPath(t) {
+  const g = goalById(t.goalId), d = g && directionById(g.directionId);
+  return g ? (d ? d.name + ' › ' : '') + g.name : '';
+}
+
+// One task as a list item: checkbox, title (click to edit), a star, and optionally its due date (click to change).
 export function row(t, showDate) {
   const li = el('li'), today = todayStr();
   if (t.due && t.due < today && !t.done) li.classList.add('overdue');
@@ -28,7 +44,7 @@ export function row(t, showDate) {
   li.append(cb, title);
   if (t.repeat) { const r = el('span', 'rep', '↻'); r.title = describe(t.repeat); li.append(r); }
   li.append(starButton(t));
-  if (showDate && t.due) li.append(el('span', 'd', t.due < today ? 'overdue ' + t.due.slice(5) : t.due.slice(5)));
+  if (showDate && t.due) li.append(dateButton(t, (t.due < today && !t.done ? 'overdue ' : '') + shortDate(t.due), 'd'));
   return li;
 }
 

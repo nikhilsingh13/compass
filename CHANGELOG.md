@@ -3,6 +3,10 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.5.0
+- Today: press the task to open it, press its date to choose another. Its direction and goal come up when you point at it.
+- Every date next to a task, also an overdue one, can be pressed to choose another. Dates read 04-Dec instead of 12-04.
+
 ## 0.4.0
 - A new look, "Horizon soft": every page sits on a quiet landscape that follows the real time. The sun rises and sets with your location's times, at night there are stars and the moon as it is tonight. Light, dark or automatic (by daylight, the default), full screen, and one font (Roboto).
 - Today shows one task at a time. The arrows (and the arrow keys) go through all open tasks: today's, then planned days, then those without a date.

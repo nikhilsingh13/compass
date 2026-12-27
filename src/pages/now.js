@@ -1,6 +1,7 @@
 // The Today page: the time and date, one task at a time (with arrows through all the others), and the rest of today.
 import { el, button, iconBtn, icon } from '../ui/dom.js';
-import { row } from '../ui/lists.js';
+import { row, dateButton, goalPath } from '../ui/lists.js';
+import { openEdit } from '../ui/edit-dialog.js';
 import { state } from '../core/state.js';
 import { makeFirst, markDone, lastEntry } from '../core/model.js';
 import { settings } from '../core/settings.js';
@@ -56,7 +57,11 @@ function oneThing() {
     return box;
   }
   const current = focused === t, usual = usualMinutes(t.id, state.sessions), actions = el('div', 'actions');
-  box.append(el('p', 'k', !current ? whenLabel(t, today, due) : `${f.focusing ? 'Focusing' : 'Paused'} · ${f.minutes} min`), el('p', 'title', t.title));
+  const top = el('p', 'k'), title = button(t.title, () => openEdit(t.id), 'title'), path = goalPath(t);
+  top.append(current ? `${f.focusing ? 'Focusing' : 'Paused'} · ${f.minutes} min` : dateButton(t, whenLabel(t, today, due), 'd'));
+  if (path) top.append(el('span', 'where', path));        // comes up when you point at the task
+  title.title = 'Open this task';
+  box.append(top, title);
   if (current) {
     if (f.paused) actions.append(button('Resume', () => focusOn(t.id), 'primary'));
     actions.append(button('Stop', stopFocus, f.focusing ? 'primary' : ''), button('Done', () => { stopFocus(); markDone(t, true); }));

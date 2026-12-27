@@ -83,10 +83,18 @@ async function run() {
 
   { const was = one(); await click(byText('#one button', 'Done')); if (one() === was) log.push('!! Done did not finish the one thing'); }
 
+  // Press the task to open it, press a date to change it (the browser's own calendar cannot be opened by a test, so its answer is given directly)
+  { const name = one(), pickIn = (box, v) => { const i = box.querySelector('input[type=date]'); i.value = v; i.dispatchEvent(new W.Event('change')); };
+    await click('#one .title'); if (!$('#edit').open || $('#e-title').value !== name) log.push('!! the task on Today does not open'); await click('#e-cancel');
+    pickIn($('#one .k'), day(-3)); await settle(200); if (!/Overdue since/.test($('#one').textContent + $('.rest').textContent) && !/overdue/.test($('.rest').textContent)) log.push('!! the date on Today does not change');
+    const late = $$('.rest li.overdue').find((li) => !li.querySelector('.rep'));
+    if (late && !/overdue \d\d-[A-Z][a-z]{2}/.test(late.textContent)) log.push('!! an overdue date is not DD-MON: ' + late.textContent);
+    if (late) { const t = late.querySelector('.t').textContent; pickIn(late, day(4)); await settle(200); if ($$('.rest .t').some((x) => x.textContent === t)) log.push('!! an overdue task does not move to its new date: ' + t); }
+    else log.push('!! no overdue row to test'); }
   // The + in the corner: a to-do with a goal, then the journal
   const plus = async (what) => { await click('#btn-add'); if ($('#add-menu').inert) log.push('!! the + does not slide out its buttons'); await click(byText('#add-menu button', what)); };
   await plus('Add a to-do'); if (!$('#quick').open || !$('#add-menu').inert) log.push('!! the to-do window does not open');
-  await type('#q-title', 'Quick thing'); await type('#q-goal', $('#q-goal').options[1].value); await submit('#q-todo'); if ($('#quick').open || !/Quick thing/.test($('#one').textContent)) log.push('!! the quick to-do is not on Today');
+  await type('#q-title', 'Quick thing'); await type('#q-goal', $('#q-goal').options[1].value); await submit('#q-todo'); if ($('#quick').open || !/Quick thing/.test($('#one').textContent)) log.push('!! the quick to-do is not on Today'); if (!/›/.test(($('#one .where') || {}).textContent)) log.push('!! the goal is not shown with the task');
   await plus('Journal'); await type('#q-text', '# Lake\n\nTyped **thought**, call mum'); await click('#write .qclose'); await plus('Journal'); if (!/Typed/.test($('#q-text').value)) log.push('!! an unfinished text is lost when you close it');
   await click('#q-look'); if (!$('#q-read h3') || !$('#q-read strong')) log.push('!! Markdown is not shown'); await click('#q-look');
   await submit('#q-mind'); await go('journal'); snap('journal', '#view-journal');
@@ -168,7 +176,7 @@ async function run() {
   const repLi = () => $$('#view-tasks li').find((l) => l.querySelector('.rep') && l.querySelector('.t').textContent === repTitle);
   if (!repLi()) log.push('!! repeat marker missing after saving a repeat rule');
   await click(repLi().querySelector('input[type=checkbox]')); snap('repeat: finished once', '#view-tasks');
-  { const tm = new Date(); tm.setDate(tm.getDate() + 1); const want = String(tm.getMonth() + 1).padStart(2, '0') + '-' + String(tm.getDate()).padStart(2, '0');
+  { const tm = new Date(); tm.setDate(tm.getDate() + 1); const want = String(tm.getDate()).padStart(2, '0') + '-' + tm.toLocaleDateString('en', { month: 'short' });
     const l = repLi(); if (!l || !l.textContent.includes(want) || l.querySelector('input[type=checkbox]').checked) log.push('!! repeating task did not move to tomorrow (' + want + ')'); }
   await type('#view-tasks select', 'done');
   if (!$$('#view-tasks li').some((l) => l.querySelector('.t').textContent === repTitle)) log.push('!! finished copy of the repeating task is missing from Done');
