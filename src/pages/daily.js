@@ -12,7 +12,7 @@ import { METRICS, metricFrom, sleepIsMeasured } from '../connectors/index.js';
 
 export const wide = true;
 
-const SHOWN = [['sleep.hours', 'h'], ['sleep.score', '/100'], ['body.now', '/100'], ['sleep.quality', '/5'], ['mood', '/5'], ['hr.resting', 'bpm'], ['steps', ''], ['weight.kg', 'kg'], ['body.fat', '%'], ['body.muscle', 'kg'], ['body.age', 'years'],
+const SHOWN = [['sleep.hours', 'h'], ['sleep.score', '/100'], ['body.now', '/100'], ['sleep.quality', '/5'], ['mood', '/5'], ['hr.resting', 'bpm'], ['steps', ''], ['workout', 'min'], ['meditation', 'min'], ['weight.kg', 'kg'], ['body.fat', '%'], ['body.muscle', 'kg'], ['body.age', 'years'],
   ['sleep.deep', 'min'], ['sleep.rem', 'min'], ['sleep.stress', ''], ['spo2', '%'], ['breathing', 'a min']];   // metric, unit
 
 // A quiet second line that says more about the same thing, instead of more boxes. get(metric) is that day's value, if there is one.

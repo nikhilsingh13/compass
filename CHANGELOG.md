@@ -3,6 +3,12 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.5.2
+- Important: when the database could not be opened (a second tab, or a page that was just closing), SQLite could in rare cases delete it. Now it is always kept.
+- The laptop and the phone app no longer overwrite each other's Garmin and Withings numbers back and forth.
+- When signing in to Google fails, Settings says why. Before, the message was wiped at once.
+- Daily data shows workout and meditation minutes, which the private phone app adds. A year of numbers is quick to look up.
+
 ## 0.5.1
 Security, after an independent review:
 - With encryption on, an unencrypted file in Drive is refused, also after signing out and in. Nothing is ever uploaded unencrypted unless you turn encryption off.

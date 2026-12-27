@@ -5,6 +5,7 @@ import { state, notify, onChange } from '../core/state.js';
 import { splitText, topicsOf, cleanTopics } from '../core/brief.js';
 import { updateEntry } from '../core/model.js';
 import { plain } from '../core/markdown.js';
+import { newReadings, keepReadings } from '../core/readings.js';
 
 export const helper = { on: false, sources: {}, model: null, mail: null, portfolio: null, errors: {}, at: {}, ready: false };   // at: when each device was last asked (seconds); ready: we know whether there is a helper
 const EVERY = 10 * 60 * 1000;           // asks this computer only; the helper itself visits Garmin once an hour
@@ -39,7 +40,8 @@ export async function refreshHelper() {
     part(['garmin', 'withings'], 'metrics', async ({ rows, errors, at }) => {
       helper.at = at || {};
       Object.assign(helper.errors, errors);
-      const saved = rows.length ? await db.putMetrics(rows) : null;
+      const fresh = newReadings(rows, state.metrics), saved = fresh.length ? await db.putMetrics(fresh) : null;
+      if (saved || !fresh.length) keepReadings(rows);
       if (saved && saved.changed) { state.metrics = saved.metrics; notify(); }
     }),
     part(['mail'], 'mail', ({ data, error }) => { if (error) helper.errors.mail = error; else helper.mail = data; }),

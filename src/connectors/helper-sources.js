@@ -5,7 +5,13 @@ import { el, button, note } from '../ui/dom.js';
 import { state } from '../core/state.js';
 import { helper, refreshHelper } from './helper.js';
 
-const hasRows = (id) => state.metrics.some((m) => m.source === id);
+// A list by source, day and metric, made anew only when the numbers change: a year of them is quick to look up.
+let madeFrom = null, rows = new Map(), sources = new Set();
+function look() {
+  if (madeFrom !== state.metrics) { madeFrom = state.metrics; rows = new Map(madeFrom.map((m) => [`${m.source} ${m.date} ${m.metric}`, m.value])); sources = new Set(madeFrom.map((m) => m.source)); }
+  return rows;
+}
+const hasRows = (id) => { look(); return sources.has(id); };
 
 function pane(id, extra) {
   return (p) => {
@@ -15,7 +21,7 @@ function pane(id, extra) {
     else if (helper.on) {
       p.append(note('Not connected yet. In a terminal, in the Compass folder, run:'), el('pre', null, `python3 backend/setup.py ${id}`),
         note('Your login is kept on this computer, outside the Compass folder. Then restart scripts/serve.py and reload this page.'));
-    } else p.append(note(hasRows(id) ? 'The numbers shown here came through sync from the computer that runs the helper.'
+    } else p.append(note(hasRows(id) ? 'The numbers shown here came through sync, from your phone or from the computer that runs the helper.'
       : 'Needs the helper, which runs on your own computer: start Compass there with python3 scripts/serve.py and open http://localhost:8000.'));
     if (extra) extra(p);
   };
@@ -24,14 +30,20 @@ function pane(id, extra) {
 const device = (id, name, provides, blurb) => ({
   id, name, kind: 'metrics', provides, blurb,
   status: () => (helper.sources[id] || hasRows(id) ? 'on' : 'off'),
-  read: (date, metric) => state.metrics.find((m) => m.source === id && m.date === date && m.metric === metric)?.value ?? null,
+  read: (date, metric) => look().get(`${id} ${date} ${metric}`) ?? null,
   pane: pane(id),
 });
 
-export const garmin = device('garmin', 'Garmin', ['sleep.hours', 'sleep.score', 'body.battery', 'hr.resting', 'steps', 'weight.kg', 'sleep.start', 'sleep.end', 'sleep.deep', 'sleep.rem', 'sleep.stress', 'spo2', 'breathing', 'body.now', 'distance', 'floors', 'hr.min', 'hr.max', 'stress.day', 'spo2.min', 'breathing.day', 'synced'],
+export const garmin = device('garmin', 'Garmin', ['sleep.hours', 'sleep.score', 'body.battery', 'hr.resting', 'steps', 'workout', 'weight.kg', 'sleep.start', 'sleep.end', 'sleep.deep', 'sleep.rem', 'sleep.stress', 'spo2', 'breathing', 'body.now', 'distance', 'floors', 'hr.min', 'hr.max', 'stress.day', 'spo2.min', 'breathing.day', 'synced'],
   'Sleep, Body Battery, resting heart rate, steps and weight, through Garmin\'s official Personal API. You make the key yourself on connect.garmin.com; it expires after the time you choose, and then you make a new one.');
 export const withings = device('withings', 'Withings', ['weight.kg', 'body.fat', 'body.fatkg', 'body.muscle', 'body.water', 'body.bone', 'body.visceral', 'body.age', 'body.kcal', 'scale.pulse', 'sleep.hours', 'sleep.score'],
   'Weight and sleep from a Withings device, through their public API. Needs your own free Withings developer app.');
+
+// What the private phone app reads from Health Connect and no device above covers.
+export const phone = {
+  ...device('phone', 'Phone', ['meditation'], 'Meditation minutes from the apps on your phone, read by the Compass phone app through Health Connect.'),
+  pane: (p) => p.append(note(hasRows('phone') ? 'The numbers came from your phone.' : 'Nothing has come from your phone yet.')),
+};
 
 function list(p, title, items, line) {
   if (!items.length) return;

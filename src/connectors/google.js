@@ -22,6 +22,7 @@ function pane(p) {
   if (st === 'off') {
     p.append(el('p', null, 'Sign in with Google to keep your tasks in step across your devices. Compass stores one file in a hidden folder of your own Drive that only Compass can open. It cannot see anything else in your Drive.'),
       guarded('Sign in with Google', () => sync.signIn(), 'primary'), msg);
+    if (sync.getMessage()) msg.textContent = sync.getMessage();      // why the last try failed: the page was redrawn meanwhile
     return;
   }
 

@@ -50,7 +50,8 @@ const TABLES = {
 async function open() {
   const sqlite3 = await sqlite3InitModule();
   // The "sahpool" storage works on any static host (no special headers). One tab at a time.
-  pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'compass-pool', directory: '/compass' });
+  // preserveOnInitFailure: without it, SQLite DELETES the database when it cannot be opened (another tab, or a page that is just closing).
+  pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'compass-pool', directory: '/compass', preserveOnInitFailure: true });
   db = new pool.OpfsSAHPoolDb(FILE);
   db.exec('PRAGMA foreign_keys = ON');
   let v = db.selectValue('PRAGMA user_version');
