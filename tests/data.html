@@ -72,6 +72,14 @@ async function syncPhase() {
     ok(sync.getState() === 'needs-passphrase', 'file from another salt asks for the passphrase (state=' + sync.getState() + ')');
     await sync.unlock('correct horse battery');
     ok(sync.getState() === 'ok' && synced && synced.tasks.some((x) => x.title === 'Added on phone'), 'unlock pulls the phone task in (state=' + sync.getState() + ')');
+    // Somebody replaces the encrypted file by a plain one: it is neither read nor followed, also after signing out and in
+    { const id = [...files.keys()][0], good = files.get(id), trap = await sync._test.sealPlain({ v: 1, tables: { tasks: [{ id: 'trap', title: 'Planted', notes: '', done: 0, deleted: 0, updated_at: Date.now() + 9e6 }] } });
+      const safe = async (when) => { const d = await db.dump(); ok(sync.getState() === 'error' && files.get(id) === trap && !d.tasks.some((t) => t.id === 'trap'), 'a plain file in place of the encrypted one is refused ' + when + ' (state=' + sync.getState() + ')'); };
+      files.set(id, trap); await sync.syncNow(); await safe('while signed in');
+      await sync.signOut(); await sync.signIn(); await safe('after signing out and in');
+      files.delete(id); await sync.syncNow(); ok(sync.getState() === 'error' && !files.size, 'without a key nothing is uploaded unencrypted');
+      files.set(id, good); await sync.syncNow(); ok(sync.getState() === 'needs-passphrase', 'the real file asks for the passphrase again');
+      await sync.unlock('correct horse battery'); ok(sync.getState() === 'ok' && sync.isE2E(), 'and opens with it'); }
     await sync.disableE2E();
     ok(!sync.isE2E() && String.fromCharCode(...[...files.values()][0].slice(0, 4)) === 'CPS0', 'turning encryption off uploads plain again');
     await sync.signOut();

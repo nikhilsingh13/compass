@@ -38,10 +38,11 @@ function pane(p) {
     const pass = passwordBox('Passphrase', 'Passphrase');
     p.append(note('The Drive copy is encrypted. Enter your passphrase once to unlock it on this device.'), pass,
       guarded('Unlock', async () => { await sync.unlock(pass.value); pass.value = ''; refresh(); }, 'primary'));
-  } else if (sync.isE2E()) {
+  } else if (sync.isE2E() && !sync.isKeyless()) {
     p.append(note('On. Only your passphrase can open the Drive copy, and this device remembers the key. If you forget the passphrase, the Drive copy cannot be recovered (your local data is unaffected).'),
       guarded('Turn off encryption', async () => { if (confirm('Turn off end-to-end encryption? The Drive copy will be protected by your Google account only.')) { await sync.disableE2E(); refresh(); } }));
   } else {
+    if (sync.isKeyless()) p.append(guarded('Turn off encryption', async () => { if (confirm('Turn off end-to-end encryption? The Drive copy will be protected by your Google account only.')) { await sync.disableE2E(); refresh(); } }));
     const pass = passwordBox('Passphrase (12+ characters)', 'Passphrase'), again = passwordBox('Repeat passphrase', 'Repeat passphrase');
     p.append(note('Off. The Drive copy is protected by your Google account. Turn this on for a passphrase only you know, so even Google cannot read it. Older unencrypted versions may stay in Drive version history for about 30 days.'), pass, again,
       guarded('Turn on encryption', async () => { await sync.enableE2E(pass.value, again.value); pass.value = again.value = ''; refresh(); }));

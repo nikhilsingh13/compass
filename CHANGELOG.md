@@ -3,6 +3,12 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.5.1
+Security, after an independent review:
+- With encryption on, an unencrypted file in Drive is refused, also after signing out and in. Nothing is ever uploaded unencrypted unless you turn encryption off.
+- The check before each commit also looks into binary files, `vendor/` and files with unusual names.
+- The helper does not send a login along to another server, and ignores mails dated in the future. The test server refuses other websites.
+
 ## 0.5.0
 - Today: press the task to open it, press its date to choose another. Its direction and goal come up when you point at it.
 - Every date next to a task, also an overdue one, can be pressed to choose another. Dates read 04-Dec instead of 12-04.

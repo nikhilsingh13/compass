@@ -37,7 +37,7 @@ export async function seal(obj, key, salt, iter) {
 // Read a file. pass given: derive the key from it (and remember it if it works). No pass: use the remembered key.
 // Returns { obj, keyinfo } or { needPass: true }.
 export async function readFile(bytes, pass) {
-  if (startsWith(bytes, MAGIC_P)) return { obj: await gunzip(bytes.slice(4)) };
+  if (startsWith(bytes, MAGIC_P)) return { obj: await gunzip(bytes.slice(4)), plain: true };
   if (bytes.length < 53 || !startsWith(bytes, MAGIC_E)) throw new Error('That file is not a Compass sync file.');
   const head = bytes.slice(0, 24), salt = head.slice(4, 20), iter = new DataView(head.buffer).getUint32(20), id = hex(salt) + ':' + iter;
   if (iter < MIN_ITER || iter > MAX_ITER) throw new Error('Sync file has unusual settings; refusing to open it.');

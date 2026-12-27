@@ -8,6 +8,18 @@ class HttpError(RuntimeError):
         self.status = status
 
 
+class SameServer(urllib.request.HTTPRedirectHandler):
+    """Your login goes along with a redirect, so only one that stays on the same server is followed."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        old, new = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        if (old.scheme, old.netloc) != (new.scheme, new.netloc):
+            raise urllib.error.HTTPError(req.full_url, code, 'redirect to another server', headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+OPENER = urllib.request.build_opener(SameServer)
+
+
 def request(url, *, body=None, form=None, token=None, auth=None, method=None, text=False, timeout=20, agent='personal-script/1.0'):
     headers, data = {'Accept': '*/*' if text else 'application/json', 'User-Agent': agent}, None
     if body is not None:
@@ -19,7 +31,7 @@ def request(url, *, body=None, form=None, token=None, auth=None, method=None, te
     if token or auth:
         headers['Authorization'] = auth or 'Bearer ' + token
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, data, headers), timeout=timeout) as r:
+        with OPENER.open(urllib.request.Request(url, data, headers), timeout=timeout) as r:
             raw = r.read()
     except urllib.error.HTTPError as e:
         raise HttpError(e.code) from None

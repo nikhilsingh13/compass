@@ -13,19 +13,21 @@ case "$email" in
   *) say "git user.email is '$email'. Use your GitHub noreply address (git config --local user.email ...)." ;;
 esac
 
-staged=$(git diff --cached --name-only --diff-filter=ACMR)
+names() { git diff --cached --name-only -z --diff-filter=ACMR; }        # -z: file names exactly as they are, also strange ones
+staged=$(names | tr '\0' '\n')
 [ -z "$staged" ] && exit 0
 
 # 2. Files that must never be committed.
 bad=$(echo "$staged" | grep -Ei '(^|/)(private|data)/|compass-backup|\.(zip|fit|csv|xlsx|ics|eml|mbox|pem|key|env|sqlite|sqlite3|db)$|client_secret|\.env' || true)
 [ -n "$bad" ] && say "forbidden files staged:"$'\n'"$bad"
 
-# 3. Secret-looking content in the staged text (vendor/ is third-party, skipped).
-text=$(echo "$staged" | grep -v -e '^vendor/' -e '^scripts/hooks/' || true)
-if [ -n "$text" ]; then
-  hits=$(echo "$text" | while read -r f; do
-    git show ":$f" 2>/dev/null | grep -I -n -E 'GOCSPX-|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|sk-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|gsk_[A-Za-z0-9]{20,}|xox[abprs]-|AKIA[0-9A-Z]{16}|ya29\.|eyJ[A-Za-z0-9_-]{20,}\.|\b[0-9a-f]{40,}\b|[A-Za-z0-9._%+-]+@(gmail|googlemail|outlook|hotmail|live|yahoo|icloud|proton|protonmail)\.|-----BEGIN [A-Z ]*PRIVATE KEY|/home/[a-z]+/' | sed "s|^|$f:|"
-  done)
+# 3. Secret-looking content in every staged file, also binary ones. Only this file is skipped: it holds the patterns themselves.
+content() { names | while IFS= read -r -d '' f; do
+    [ "$f" = scripts/hooks/pre-commit ] && continue
+    git show ":./$f" 2>/dev/null | LC_ALL="${CHARS:-C}" grep -a -n -o "$@" | cut -c1-120 | awk -v f="$f" '{ print f ":" $0 }'
+  done; }
+if [ -n "$staged" ]; then
+  hits=$(content -E 'GOCSPX-|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|sk-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|gsk_[A-Za-z0-9]{20,}|xox[abprs]-|AKIA[0-9A-Z]{16}|ya29\.|eyJ[A-Za-z0-9_-]{20,}\.|\b[0-9a-f]{40,}\b|[A-Za-z0-9._%+-]+@(gmail|googlemail|outlook|hotmail|live|yahoo|icloud|proton|protonmail)\.|-----BEGIN [A-Z ]*PRIVATE KEY|/home/[a-z]+/' | grep -vE '^vendor/sqlite/[a-z0-9.]+:[0-9]+:[0-9a-f]{64}$' || true)      # SQLite names its own source version there
   [ -n "$hits" ] && say "secret or personal path in staged text:"$'\n'"$hits"
 
   # 4. Your own forbidden words (names, employers, machine names). The list lives in
@@ -33,9 +35,7 @@ if [ -n "$text" ]; then
   if [ -f private/forbidden-words.txt ]; then
     words=$(grep -v '^\s*$' private/forbidden-words.txt | paste -sd'|')
     if [ -n "$words" ]; then
-      w=$(echo "$text" | while read -r f; do
-        git show ":$f" 2>/dev/null | grep -I -n -i -E "$words" | sed "s|^|$f:|"
-      done)
+      w=$(CHARS=C.UTF-8 content -i -E "$words" | grep -v '^vendor/' || true)
       [ -n "$w" ] && say "forbidden word in staged text:"$'\n'"$w"
     fi
   else

@@ -152,6 +152,9 @@ class Mail(unittest.TestCase):
         box.select.return_value = ('OK', []); box.search.return_value = ('OK', [b'1'])
         box.fetch.return_value = ('OK', [(b'1 (BODY[HEADER] {9}', b'From: a@example.org\r\nDate: Mon, 21 Dec 2026 09:00:00 +0000\r\n\r\n'), b' FLAGS (\\Seen))'])
         self.assertTrue(mail.read_box(box, 'INBOX', 30)[0]['seen'])
+        for date in ('Fri, 31 Dec 9999 23:59:59 -0500', 'Mon, 21 Dec 2099 09:00:00 +0000'):      # tricks: ignored, and nothing breaks
+            box.fetch.return_value = ('OK', [(b'1 (FLAGS () BODY[HEADER] {9}', b'From: a@example.org\r\nDate: ' + date.encode() + b'\r\n\r\n'), b')'])
+            self.assertEqual(mail.read_box(box, 'INBOX', 30), [])
         box.select.assert_called_with('INBOX', readonly=True)
         self.assertIn('BODY.PEEK[HEADER.FIELDS', box.fetch.call_args[0][1])
 
@@ -209,6 +212,26 @@ class Database(unittest.TestCase):
         self.assertEqual(db.execute('SELECT id, at, date, mood, note, battery FROM journal').fetchall(), [('day-2026-01-01', '2026-01-01T10:00:00.500Z', '2026-01-01', 2, 'rainy', None)])
         self.assertEqual(db.execute('SELECT count(*) FROM days').fetchone()[0], 3)
         db.close()
+
+
+class Redirects(unittest.TestCase):
+    def test_a_login_does_not_follow_to_another_server(self):
+        seen = []
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.server.server_port, self.path, self.headers.get('Authorization')))
+                to = {'/same': '/end', '/other': f'http://127.0.0.1:{b.server_port}/end'}.get(self.path)
+                self.send_response(302 if to else 200); self.send_header('Location', to or ''); self.send_header('Content-Length', '2'); self.end_headers(); self.wfile.write(b'{}')
+            def log_message(self, *a): pass
+        a, b = (http.server.ThreadingHTTPServer(('127.0.0.1', 0), H) for _ in range(2))
+        for s in (a, b): threading.Thread(target=s.serve_forever, daemon=True).start()
+        try:
+            self.assertEqual(web.request(f'http://127.0.0.1:{a.server_port}/same', token='T'), {})
+            with self.assertRaises(web.HttpError):
+                web.request(f'http://127.0.0.1:{a.server_port}/other', token='T')
+        finally:
+            for s in (a, b): s.shutdown(); s.server_close()
+        self.assertFalse([x for x in seen if x[0] == b.server_port])
 
 
 class Newer(unittest.TestCase):

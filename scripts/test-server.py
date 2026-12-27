@@ -25,7 +25,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return super().send_head()
     def do_GET(self): self.pretend() if self.path in PRETEND else super().do_GET()
     def do_POST(self):
-        q = urllib.parse.urlparse(self.path)
+        q = urllib.parse.urlparse(self.path); own = 'http://' + self.headers.get('Host', '')
+        if own.rsplit(':', 1)[0] not in ('http://localhost', 'http://127.0.0.1') or self.headers.get('Origin', own) != own: self.send_error(403); return     # no other website
         if q.path == '/__helper':
             PRETEND.clear(); PRETEND.update(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
             self.send_response(204); self.end_headers(); return

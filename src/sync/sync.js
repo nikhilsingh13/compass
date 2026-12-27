@@ -12,12 +12,13 @@ import { memKeys, idbPut, idbClear, findKey } from './keystore.js';
 
 const LS = { on: 'compass.sync.on', e2e: 'compass.sync.e2e', keyinfo: 'compass.sync.keyinfo', last: 'compass.lastsync' };
 const ls = (k) => localStorage.getItem(k);
-let state = 'off', detail = '', running = false, again = false, timer = null, wantPlain = false;
+let state = 'off', detail = '', running = false, again = false, timer = null, wantPlain = false, turningOn = false;
 
 export const getState = () => state;
 export const getMessage = () => detail;
 export const lastSync = () => ls(LS.last);
 export const isE2E = () => ls(LS.e2e) === '1';
+export const isKeyless = () => isE2E() && !ls(LS.keyinfo);          // encryption was on here, but this device has no key now (you signed out)
 export const isOn = () => ls(LS.on) === '1';
 
 function setState(s, d) {
@@ -26,6 +27,8 @@ function setState(s, d) {
 }
 const saveKeyInfo = (ki) => localStorage.setItem(LS.keyinfo, JSON.stringify(ki));
 
+const NOT_ENCRYPTED = 'Encryption is on here, but the Drive copy is not encrypted. Nothing was synced. If you turned encryption off on another device, turn it off here too; otherwise turn it on again. Both are under End-to-end encryption.';
+
 // One round: read Drive, merge into the local database, write the combined result back.
 export async function syncNow() {
   if (!isOn()) return;
@@ -33,9 +36,11 @@ export async function syncNow() {
   if (running) { again = true; return; }
   running = true; setState('syncing');
   try {
-    const file = await findFile();
+    const file = await findFile(), strict = isE2E() && !wantPlain && !turningOn;
+    if (!file && strict && isKeyless()) throw new Error(NOT_ENCRYPTED);
     if (file) {
       const r = await readFile(await download(file.id), null);
+      if (r.plain && strict) throw new Error(NOT_ENCRYPTED);              // somebody may have put it there: neither read it nor follow it
       if (r.needPass) { localStorage.setItem(LS.e2e, '1'); setState('needs-passphrase'); return; }
       if (r.keyinfo) { localStorage.setItem(LS.e2e, '1'); saveKeyInfo(r.keyinfo); }
       await db.merge(r.obj.tables);                    // announces `compass-synced` itself, so nothing you type meanwhile is lost
@@ -70,7 +75,7 @@ export async function signIn() {
 }
 export async function signOut() {
   revokeToken(); memKeys.clear(); await idbClear();
-  Object.values(LS).forEach((k) => localStorage.removeItem(k));
+  Object.values(LS).filter((k) => k !== LS.e2e).forEach((k) => localStorage.removeItem(k));     // remember that encryption was on
   setState('off');
 }
 export async function enableE2E(pass, confirm) {
@@ -79,7 +84,8 @@ export async function enableE2E(pass, confirm) {
   const salt = crypto.getRandomValues(new Uint8Array(16)), key = await deriveKey(pass, salt, ITER), id = hex(salt) + ':' + ITER;
   memKeys.set(id, key); await idbPut(id, key);
   saveKeyInfo({ salt: hex(salt), iter: ITER }); localStorage.setItem(LS.e2e, '1');
-  await syncNow();
+  turningOn = true;
+  try { await syncNow(); } finally { turningOn = false; }
 }
 // On a second device: type the passphrase once to open the encrypted Drive copy.
 export async function unlock(pass) {

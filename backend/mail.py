@@ -48,7 +48,8 @@ def read_box(box, name, days, limit=600):
         if isinstance(p, tuple):
             after = parts[i + 1] if i + 1 < len(parts) and isinstance(parts[i + 1], bytes) else b''   # flags may follow the text
             out.append(parse((p[0] + after).decode('ascii', 'replace'), p[1]))
-    return [m for m in out if m['when']]
+    soon = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
+    return [m for m in out if m['when'] and m['when'].year < 9000 and m['when'] <= soon]      # a date in the future would pin a mail to the top
 
 
 def digest(inbox, sent, me, now, choose):
