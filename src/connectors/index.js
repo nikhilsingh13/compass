@@ -19,7 +19,7 @@ export const METRICS = {
   'body.fat': 'Body fat', 'body.fatkg': 'Fat', 'body.muscle': 'Muscle', 'body.water': 'Water', 'body.bone': 'Bone', 'body.visceral': 'Visceral fat', 'body.age': 'Metabolic age', 'body.kcal': 'Calories burned at rest', 'scale.pulse': 'Pulse on the scale',
   workout: 'Workout', meditation: 'Meditation',
   'sleep.start': 'Fell asleep', 'sleep.end': 'Woke up', 'sleep.deep': 'Deep sleep', 'sleep.rem': 'REM sleep', 'sleep.stress': 'Stress while asleep', spo2: 'Blood oxygen', breathing: 'Breathing while asleep',
-  distance: 'Distance', floors: 'Floors climbed', 'hr.min': 'Lowest heart rate', 'hr.max': 'Highest heart rate', 'stress.day': 'Stress today', 'spo2.min': 'Lowest blood oxygen', 'breathing.day': 'Breathing while awake', synced: 'Last watch sync',
+  kcal: 'Calories burned', distance: 'Distance', floors: 'Floors climbed', 'hr.min': 'Lowest heart rate', 'hr.max': 'Highest heart rate', 'stress.day': 'Stress today', 'spo2.min': 'Lowest blood oxygen', 'breathing.day': 'Breathing while awake', synced: 'Last watch sync',
 };
 
 export const CONNECTORS = [manual, weather, garmin, withings, phone, google, mail, ghostfolio];

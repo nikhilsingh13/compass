@@ -9,7 +9,8 @@ const ok = (good, name, got = '') => { out.push((good ? 'PASS ' : 'FAIL ') + nam
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), frame = document.getElementById('app');
 const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 let W, D, now;
-const at = (h, m = 0) => { const t = new Date(); t.setHours(h, m, 0, 0); now = t.getTime(); W.dispatchEvent(new Event('resize')); };
+// 24 December 2026: a night with a full moon
+const at = (h, m = 0) => { const t = new Date(2026, 11, 24); t.setHours(h, m, 0, 0); now = t.getTime(); W.dispatchEvent(new Event('resize')); };
 const theme = () => D.documentElement.dataset.theme, shown = (id) => D.getElementById(id).style.visibility === 'visible';
 const pos = (id) => D.getElementById(id).getAttribute('transform').match(/[\d.]+/g).map(Number);
 const pick = (k) => { D.getElementById('btn-theme').click(); D.querySelector(`[data-look=${k}]`).click(); };
@@ -19,15 +20,25 @@ async function open() {
   for (let i = 0; i < 80 && !D.getElementById('one'); i++) await wait(100);
   now = W.Date.now(); W.Date.now = () => now;
 }
+const LON = -new Date(2026, 11, 24).getTimezoneOffset() / 4;      // a place where the clock and the sun agree
 (async () => {
   try {
-    localStorage.setItem('compass.settings', JSON.stringify({ weather: { enabled: true, lat: 10.5, lon: 20.5, place: 'Testtown', units: 'C' } }));
-    localStorage.setItem('compass.weather', JSON.stringify({ at: Date.now() + 864e5, key: '10.5,20.5,C', temp: 7, code: 3, hi: 7, lo: 4, sunrise: today + 'T08:00', sunset: today + 'T16:00' }));
+    const { sunAt, moonAt } = await import('../src/core/astro.js'), near = (a, height, side, far = 1) => Math.abs(a.height - height) < far && Math.abs(a.side - side) < far;
+    ok(near(sunAt(Date.UTC(2026, 5, 21, 12, 2), 51.48, 0), 62, 0), 'Greenwich, midsummer noon: 62 degrees'); ok(near(sunAt(Date.UTC(2026, 11, 21, 11, 58), 51.48, 0), 15.1, 0), 'Greenwich, midwinter noon: 15 degrees');
+    ok(near(sunAt(Date.UTC(2026, 11, 21, 1, 53), -33.87, 151.2), 79.6, 0), 'Sydney, December noon: 80 degrees');
+    { const t = Date.UTC(2026, 7, 12, 17, 46), sun = sunAt(t, 65.2, -25.2), moon = moonAt(t, 65.2, -25.2); ok(near(moon, sun.height, sun.side, 1.2) && near(sun, 26, sun.side, 1.5), 'eclipse of 12 August 2026: the moon stands before the sun', JSON.stringify([sun, moon])); }
+    { const t = Date.UTC(2026, 11, 24, 1, 28), sun = sunAt(t, 0, 0), moon = moonAt(t, 0, 0); ok(Math.abs(Math.abs(sun.side - moon.side) - 180) < 8, 'full moon: opposite the sun', JSON.stringify([sun, moon])); }
+    localStorage.setItem('compass.settings', JSON.stringify({ weather: { enabled: true, lat: 48, lon: LON, place: 'Testtown', units: 'C' } }));
+    localStorage.setItem('compass.weather', JSON.stringify({ at: Date.now() + 864e5, key: `48,${LON},C`, temp: 7, code: 3, hi: 7, lo: 4, sunrise: today + 'T08:00', sunset: today + 'T16:00' }));
     await open();
     at(12); ok(theme() === 'light' && shown('sun') && !shown('moon') && D.getElementById('stars').style.opacity === '0', 'noon: light, sun, no stars');
     const noon = pos('sun'); at(9); const early = pos('sun'); at(15, 40); const late = pos('sun');
     ok(early[0] < noon[0] && noon[0] < late[0] && noon[1] < early[1] && noon[1] < late[1], 'the sun crosses the sky and is highest at midday', JSON.stringify([early, noon, late]));
-    at(7, 59); ok(theme() === 'dark' && !shown('sun') && shown('moon'), 'just before sunrise: still night');
+    at(7, 59); ok(theme() === 'dark' && !shown('sun'), 'just before sunrise: still night');
+    { const t = new Date(2026, 11, 10, 22); now = t.getTime(); W.dispatchEvent(new Event('resize')); ok(theme() === 'dark' && !shown('sun') && !shown('moon'), 'a night when the moon is below the horizon: no moon'); }
+    { const low = noon[1]; now = new Date(2026, 5, 21, 12).getTime(); W.dispatchEvent(new Event('resize')); ok(pos('sun')[1] < low - 40, 'the summer sun stands higher than the winter sun', [pos('sun')[1], low].join()); }
+    frame.style.width = '412px'; await wait(100); for (const h of [8, 9, 12, 15]) { at(h, 1); const y = pos('sun')[1], a = D.querySelector('.when').getBoundingClientRect().bottom, b = D.getElementById('one').getBoundingClientRect().top; ok(y - 32 >= a && y + 32 <= b, `phone, ${h}:01: the sun covers neither the city nor the task`, [a, y, b].join()); }
+    frame.style.width = '1600px'; await wait(100);
     at(16); ok(theme() === 'dark' && !shown('sun'), 'sunset: night begins');
     at(22); ok(theme() === 'dark' && shown('moon') && Number(D.getElementById('stars').style.opacity) === 1, 'late: dark, moon and stars');
     const top = () => D.getElementById('sky-top').getAttribute('stop-color'), night = top();

@@ -23,7 +23,7 @@ function inline(parent, text) {
 const ITEM = /^(\s*)(?:([-*+])|(\d{1,9})[.)])\s+(.*)$/, FENCE = /^\s*```/, HEAD = /^(#{1,6})\s+(\S.*)$/, RULE = /^\s*([-*_])(?:\s*\1){2,}\s*$/, QUOTE = /^\s*>\s?/;
 const starts = (l) => !l.trim() || ITEM.test(l) || FENCE.test(l) || HEAD.test(l) || RULE.test(l) || QUOTE.test(l);
 
-function list(lines, i, parent) {
+function list(lines, i, parent, onTick) {
   const stack = [];                                        // open lists, outermost first: { indent, node }
   for (; i < lines.length; i++) {
     const m = ITEM.exec(lines[i]);
@@ -35,13 +35,14 @@ function list(lines, i, parent) {
       if (m[3]) node.start = Number(m[3]);
       (last || parent).append(node); stack.push({ indent, node });
     }
-    if (box) { const c = el('input'); c.type = 'checkbox'; c.disabled = true; c.checked = box[1] !== ' '; c.setAttribute('aria-label', c.checked ? 'done' : 'open'); li.className = 'check'; li.append(c, ' '); }
+    if (box) { const c = el('input'); c.type = 'checkbox'; c.disabled = !onTick; c.checked = box[1] !== ' '; const line = i; if (onTick) c.onchange = () => onTick(line, c.checked); c.setAttribute('aria-label', c.checked ? 'done' : 'open'); li.className = 'check'; li.append(c, ' '); }
     stack.at(-1).node.append(inline(li, box ? box[2] : m[4]));
   }
   return i;
 }
 
-export function markdown(text) {
+// onTick(line, on): given, the boxes can be ticked; without it they only show.
+export function markdown(text, onTick) {
   const out = el('div', 'md'), lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
   for (let i = 0; i < lines.length;) {
     const l = lines[i], h = HEAD.exec(l);
@@ -50,11 +51,16 @@ export function markdown(text) {
     else if (h) { out.append(inline(el('h' + Math.min(6, h[1].length + 2)), h[2].trimEnd().replace(/\s#+$/, ''))); i++; }          // the page has its own h2
     else if (RULE.test(l)) { out.append(el('hr')); i++; }
     else if (QUOTE.test(l)) { const q = []; for (; i < lines.length && QUOTE.test(lines[i]); i++) q.push(lines[i].replace(QUOTE, '')); const b = el('blockquote'); inline(b, q.join('\n')); out.append(b); }
-    else if (ITEM.test(l)) i = list(lines, i, out);
+    else if (ITEM.test(l)) i = list(lines, i, out, onTick);
     else { const p = [l]; for (i++; i < lines.length && !starts(lines[i]); i++) p.push(lines[i]); out.append(inline(el('p'), p.join('\n'))); }
   }
   return out;
 }
+
+// The same text with the box on one line ticked or open, or with every box open again.
+const BOX = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+\[)[ xX](\]\s)/;
+export const tick = (text, line, on) => String(text || '').replace(/\r\n?/g, '\n').split('\n').map((l, i) => (i === line ? l.replace(BOX, `$1${on ? 'x' : ' '}$2`) : l)).join('\n');
+export const untick = (text) => String(text || '').split('\n').map((l) => l.replace(BOX, '$1 $2')).join('\n');
 
 // The words without the marks: for titles, and for the model.
 export const plain = (text) => String(text || '').split('\n').filter((l) => !FENCE.test(l) && !RULE.test(l))

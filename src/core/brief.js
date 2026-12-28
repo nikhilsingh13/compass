@@ -24,6 +24,12 @@ export function browseOrder(tasks, today) {
   return [...todayOrder(tasks, today), ...later, ...tasks.filter((t) => !t.done && !t.due).sort(starFirst)];
 }
 
+// Glasses of 250 ml for today: 1 ml for every kcal you burn on a usual day, minus the fifth that comes with food. A rule of thumb, never under 6 or over 12.
+export function waterGoal(kcal) {
+  const days = kcal.filter((v) => v > 1000);            // less than that: the watch was not worn all day
+  return days.length ? Math.max(6, Math.min(12, Math.round(days.reduce((a, b) => a + b, 0) / days.length * 0.8 / 250))) : 8;
+}
+
 // How many tasks are open, and how many were marked done today (your own clock; a finished repeat counts, taking the tick away uncounts it).
 export function taskCounts(tasks, today) {
   return { open: tasks.filter((t) => !t.done).length, finished: tasks.filter((t) => t.done && t.completedAt && ymd(new Date(t.completedAt)) === today).length };

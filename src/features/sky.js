@@ -1,7 +1,10 @@
 // The sky behind every page. The real time moves the sun, the moon and the stars; the theme only sets how bright it all is.
-// Sunrise and sunset come from the weather connector. Without a location the day runs from 07:00 to 19:00.
+// Sunrise and sunset come from the weather connector, and with a location both stand where they really are: low in winter, high in summer.
+// The moon only shows when it is really up. Without a location the day runs from 07:00 to 19:00, and both follow a simple arc.
 import { $ } from '../ui/dom.js';
-import { daylight } from '../connectors/weather.js';
+import { daylight, weatherReady } from '../connectors/weather.js';
+import { settings } from '../core/settings.js';
+import { sunAt, moonAt } from '../core/astro.js';
 
 // Colours: top of the sky, horizon, far hills, near hills. Each set is night, twilight, day.
 const SKY = {
@@ -31,6 +34,20 @@ export function initSky() {
   for (let i = 0; i < 70; i++) $('stars').append(svg('circle', { cx: (i * 61.8) % 100 + '%', cy: (i * 37.7 + i * i * 3.1) % 34 + '%', r: 0.7 + (i % 3) * 0.35, opacity: 0.35 + (i % 4) * 0.15 }));
 }
 
+// The free part of the sky: right of the task, or on a phone between the line with the city and the task.
+let free = null;                                          // measured on Today, kept for the other pages
+function space() {
+  const W = innerWidth, H = innerHeight, view = $('view-today'), r = view.getBoundingClientRect();
+  if (W > 800) { const right = (r.width ? r.right : W) - 60; return { left: Math.min(Math.max(r.left + r.width * 0.56, r.left + 640), right - 110), right, high: H * 0.2, low: H * 0.72 }; }
+  const when = view.querySelector('.when'), one = view.querySelector('#one');
+  if (r.width && when && one && !view.scrollTop) {
+    const high = when.getBoundingClientRect().bottom + 44;
+    free = { W, H, high, low: Math.max(high + 30, Math.min(one.getBoundingClientRect().top - 42, H * 0.42)) };
+  }
+  const { high, low } = free && free.W === W && free.H === H ? free : { high: H * 0.2, low: H * 0.34 };
+  return { left: W * 0.12, right: W * 0.88, high, low };
+}
+
 export function drawSky(dark) {
   const { now, up, down, day } = sunTimes(), set = SKY[dark ? 'dark' : 'light'];
   // light: -1 is night, 0 is sunrise or sunset, 1 is full day
@@ -40,15 +57,15 @@ export function drawSky(dark) {
   $('hill-far').setAttribute('fill', far); $('hill-near').setAttribute('fill', close);
   $('stars').style.opacity = clamp(-light) * (dark ? 1 : 0.8);
 
-  // Both rise from behind the hills and set behind them, to the right of the task.
-  const W = innerWidth, H = innerHeight, phone = W <= 800, r = $('view-today').getBoundingClientRect();
-  const right = phone ? W * 0.88 : (r.width ? r.right : W) - 60, left = phone ? W * 0.62 : Math.min(Math.max(r.left + r.width * 0.56, r.left + 640), right - 110);
-  const put = (id, k) => {
-    const y = phone ? H * (0.26 - Math.sin(clamp(k) * Math.PI) * 0.12) : H * 0.72 - Math.sin(clamp(k, -0.06, 1.06) * Math.PI) * H * 0.52;
-    $(id).style.visibility = k >= 0 && k <= 1 ? 'visible' : 'hidden';
-    $(id).setAttribute('transform', `translate(${left + (right - left) * k} ${y})`);
+  const { lat, lon } = settings.weather, real = weatherReady(), t = Date.now(), arc = (k) => ({ height: Math.sin(k * Math.PI) * 45, side: (k - 0.5) * 180 });
+  const sun = day && (real ? sunAt(t, lat, lon) : arc((now - up) / (down - up))), moon = !day && (real ? moonAt(t, lat, lon) : arc(((now - down + 1440) % 1440) / (1440 - down + up)));
+  const room = space(), put = (id, at) => {
+    const show = !!at && (id === 'sun' || at.height > 0), g = $(id);
+    g.style.visibility = show ? 'visible' : 'hidden';
+    if (!show) return;
+    const x = 0.5 + clamp(at.side / 280, -0.5, 0.5) * (real && lat < 0 ? -1 : 1), y = clamp(at.height / 60) ** 0.6;      // south of the equator they cross from right to left
+    g.setAttribute('transform', `translate(${(room.left + (room.right - room.left) * x).toFixed(1)} ${(room.low - (room.low - room.high) * y).toFixed(1)})`);
   };
-  put('sun', day ? (now - up) / (down - up) : -1);
-  put('moon', day ? -1 : ((now - down + 1440) % 1440) / (1440 - down + up));
+  put('sun', sun); put('moon', moon);
   $('moon-lit').setAttribute('d', moonPath(26));
 }

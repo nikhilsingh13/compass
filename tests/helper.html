@@ -62,7 +62,7 @@ async function settings(name) { await go('settings'); [...D.querySelectorAll('.s
     ok(/Order gifts/.test(text('#one .title')) && /^ThenRenew passports/.test(text('.rest')) && !/See a film/.test(text('.rest')), 'added in your order, on top; "later" is not on today', text('.rest'));
     await go('tasks'); D.querySelector('[data-view=list]').click(); ok(/See a film/.test(text('#view-tasks')), '"later" is in Tasks'); D.querySelector('[data-view=goals]').click();
     await go('daily'); ok(/Friday\?/.test(text('#view-daily')) && !D.querySelector('#view-daily img') && !window.hacked, 'mail is shown as plain text');
-    await go('daily'); ok(/From GarminHours slept4.5 h/.test(text('#view-daily')) && (text('#view-daily').match(/Garmin/g) || []).length === 1 && /41 \/100/.test(text('#view-daily')), 'daily data shows Garmin', text('#view-daily'));
+    await go('daily'); ok(/Body metrics2 weeks3 monthsYearHours slept4.5 h/.test(text('#view-daily')) && (text('#view-daily').match(/Garmin/g) || []).length === 1 && /41 \/100/.test(text('#view-daily')), 'daily data shows Garmin', text('#view-daily'));
     ok(!/Enter by hand|Sleep quality|No data|Nothing yet/.test(text('#view-daily')), 'with a device: nothing to type in, nothing empty', text('#view-daily'));
     ok(/Body Battery30 \/10061 on waking/.test(text('#view-daily')) && /98 %lowest 91 %/.test(text('#view-daily')) && /How you felt \(1-5\)4 \/5Calm/.test(text('#view-daily')), 'a second line says more', text('#view-daily'));
     // "How do you feel?" comes with a Garmin update and leaves again

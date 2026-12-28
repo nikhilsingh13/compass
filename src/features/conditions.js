@@ -1,16 +1,17 @@
 // What comes from outside (sleep, body, weather, daylight, mail): the "Your day" bar on the right, the line above the task,
-// and cards on the Daily data page. What is not connected or has no number is simply left out.
-import { $, el, button, icon } from '../ui/dom.js';
+// and cards on the Data page. What is not connected or has no number is simply left out.
+import { $, el, button, iconBtn, icon } from '../ui/dom.js';
 import { state, onChange } from '../core/state.js';
-import { newId, addEntry, updateEntry, deleteEntry } from '../core/model.js';
+import { newId, addEntry, updateEntry, deleteEntry, lastEntry, glasses, drink } from '../core/model.js';
 import { settings } from '../core/settings.js';
 import { todayStr, ymd, lastDays } from '../core/dates.js';
-import { FEELINGS } from '../core/brief.js';
+import { FEELINGS, waterGoal } from '../core/brief.js';
 import { go } from '../core/router.js';
 import { metricFrom } from '../connectors/index.js';
 import { helper, onHelperChange } from '../connectors/helper.js';
 import { weatherNow, weatherText, daylight, fetchWeather, onWeatherChange } from '../connectors/weather.js';
 import { phone } from '../connectors/place.js';
+import { small } from './sidebars.js';
 import { openSettings } from '../pages/settings.js';
 import { sunTimes } from './sky.js';
 
@@ -42,6 +43,62 @@ export function placeLine() {
 const BODY = [['body.now', 'flame', '', 'Body Battery at the last sync, of 100'], ['hr.resting', 'heart', 'bpm', 'Resting heart rate today (not your pulse right now)'], ['steps', 'steps', '', 'Steps today, up to the last update'],
   ['sleep.stress', 'wave', '', 'Average stress while asleep, of 100'], ['spo2', 'drop', '%', 'Average blood oxygen while asleep'], ['breathing', 'wind', '/min', 'Average breaths a minute while asleep'], ['weight.kg', 'scale', 'kg', 'Weight']];
 
+// Today's heartbeats, only in the phone app: [[minute of the day, beats], ...]. Shown, never stored or synced.
+let beats = [], beatsDay = '';
+export function setBeats(list) { beats = Array.isArray(list) ? list : []; beatsDay = todayStr(); drawDay(); }
+const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+function beatLine() {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path'), all = beats.map(([, v]) => v), lo = Math.min(...all), hi = Math.max(...all, lo + 1);
+  let d = '', last = -99;
+  beats.forEach(([m, v]) => { d += `${m - last > 20 ? 'M' : 'L'}${(m / 14.4).toFixed(2)} ${(38 - (v - lo) / (hi - lo) * 36).toFixed(1)}`; last = m; });      // a gap stays a gap
+  svg.setAttribute('viewBox', '0 0 100 40'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'beats'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Heart rate today, from ${lo} to ${hi}`);
+  path.setAttribute('d', d); svg.append(path);
+  return { svg, lo, hi };
+}
+
+// Data shows the line; the page draws it when you open it.
+export function beatsTile() {
+  if (!beats.length || beatsDay !== todayStr()) return null;
+  const t = el('div', 'tile'), [m, v] = beats.at(-1), { svg, lo, hi } = beatLine();
+  t.append(el('span', 'k', 'Heart rate today'), el('div', 'wbig', `${v} bpm`), el('div', 'src', `measured at ${hhmm(m)}`), svg, el('div', 'src', `${lo} to ${hi} since midnight`));
+  return t;
+}
+
+// Your day on a phone: six numbers from today, each with a small picture. The words are on the Data page. metric, unit, picture, words for a screen reader
+const NUMBERS = [['sleep.hours', 'h', 'dark', 'Hours slept'], ['hr.resting', '', 'heart', 'Resting heart rate'], ['steps', '', 'steps', 'Steps'], ['kcal', '', 'flame', 'Calories burned'], ['distance', 'km', 'route', 'Distance']];
+function numbersCard(today, mark) {
+  const box = el('div', 'dcard wide yours'), grid = el('div', 'nums');
+  const cell = (name, words, value, unit, where) => {
+    const b = button('', () => go(where)), n = el('b', null, value);
+    if (unit) n.append(el('small', null, ' ' + unit));
+    b.title = words; b.setAttribute('aria-label', `${words}: ${value} ${unit}`.trim()); b.append(icon(name), n); grid.append(b);
+  };
+  if (settings.now.sleep) NUMBERS.forEach(([metric, unit, name, words]) => {
+    const n = metricFrom(today, metric)?.v, text = n == null ? '–' : n.toLocaleString('en');          // a dash: not measured yet today
+    cell(name, words, text, n == null ? '' : unit, 'daily');
+    if (n != null && ['dark', 'heart', 'steps'].includes(name)) mark(name, words, text + (unit ? ' ' + unit : ''));
+  });
+  cell('pen', 'Thoughts written today', String(state.journal.filter((e) => e.date === today && e.note).length), '', 'journal');
+  box.append(grid, waterRow(mark));
+  return box;
+}
+
+// One glass that fills up. Press it for every 250 ml you drank.
+function waterRow(mark) {
+  const n = glasses(), goal = waterGoal(lastDays(8).slice(0, 7).map((d) => metricFrom(ymd(d), 'kcal')?.v ?? 0)), row = el('div', 'water'), glass = button('', () => drink(1), 'glass'), words = el('span'), full = Math.min(1, n / goal);
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), draw = (d, cls) => { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); svg.append(p); };
+  const top = 44 - 36 * full, side = (y) => 4 + (y - 4) * 0.1;         // the glass is a little narrower at the bottom
+  svg.setAttribute('viewBox', '0 0 40 48'); svg.setAttribute('aria-hidden', 'true');
+  if (n) draw(`M${side(top)} ${top}H${40 - side(top)}L${40 - side(44)} 44H${side(44)}Z`, 'in');
+  draw(`M4 4L${side(44)} 44H${40 - side(44)}L36 4`, 'out');
+  glass.append(svg); glass.title = 'I drank a glass'; glass.setAttribute('aria-label', `I drank a glass of water. ${n} of ${goal} so far`);
+  words.append(el('b', null, String(n)), el('small', null, ` / ${goal}`));
+  row.append(glass, words);
+  if (n) row.append(iconBtn('−', 'One glass less', () => drink(-1)));
+  mark('drop', 'Glasses of water', `${n}/${goal}`);
+  return row;
+}
+
 export function drawDay() {
   const today = todayStr(), show = settings.now, cards = [], strip = [];
   // After midnight, and until the watch has synced, there is nothing for today yet: then yesterday's numbers stay, and say so.
@@ -50,6 +107,11 @@ export function drawDay() {
   const card = (cls, onClick, ...parts) => { const c = el('div', 'dcard ' + cls); c.append(...parts); if (onClick) { c.classList.add('click'); c.onclick = onClick; } cards.push(c); };
   const mark = (name, title, text) => { const b = button('', () => $('bar-right').querySelector('[data-bar]').click()); b.title = title; b.setAttribute('aria-label', `Open Your day: ${title} ${text}`); b.append(icon(name), el('small', null, text)); strip.push(b); };
   fetchWeather();
+  if (small()) {
+    cards.push(numbersCard(today, mark));
+    finish(cards, strip, mark);
+    return;
+  }
 
   const wx = show.weather && weatherNow(), dl = show.daylight && daylight();
   if (wx) {
@@ -80,6 +142,7 @@ export function drawDay() {
       const one = el('span'), number = el('b', null, n.toLocaleString('en'));
       one.title = meaning; one.setAttribute('role', 'img'); one.setAttribute('aria-label', `${meaning}: ${n} ${unit}`);
       if (unit) number.append(el('small', null, unit));
+      if (metric === 'body.now' && v('synced')) number.append(el('small', null, 'at ' + new Date(v('synced') * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })));
       one.append(icon(name), number); body.append(one);
       if (metric === 'body.now') { const woke = v('body.battery'); if (woke != null) one.title += `. You woke up with ${woke}`; mark(name, old ? 'Body Battery, yesterday' : 'Body Battery', String(n)); }
     });
@@ -93,6 +156,9 @@ export function drawDay() {
   const mails = mailCount();
   if (mails) { card('wide', () => openSettings('mail'), el('span', 'k', 'Mail'), el('div', null, `${mails} mail${mails > 1 ? 's' : ''} may need a reply`)); mark('mail', 'Mail', String(mails)); }
   if (!cards.length) card('wide', () => openSettings('weather'), el('span', 'k', 'Connect weather, Garmin or Withings in Settings, and they appear here.'));
+  finish(cards, strip, mark);
+}
+function finish(cards, strip, mark) {
   $('day-cards').replaceChildren(...cards);
   if (drawCheckIn()) mark('feel3', 'How do you feel?', '');
   $('day-strip').replaceChildren($('day-strip').firstElementChild, ...strip);
@@ -110,13 +176,13 @@ function due() {
   return (!helper.sources.garmin || !!helper.errors.garmin) && Date.now() - last > HOUR;
 }
 function drawCheckIn() {
-  const feel = $('feel'), entry = state.journal.find((e) => e.id === entryId), show = !!entry || due();
+  const feel = $('feel'), entry = state.journal.find((e) => e.id === entryId), show = small() || !!entry || due();       // on a phone the question is always in Your day
   $('checkin').hidden = !show;
-  $('feel-faces').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === entry?.mood)));
-  $('feel-word').textContent = FEELINGS[entry?.mood - 1] || '';
+  $('feel-faces').querySelectorAll('button').forEach((b, i) => { b.setAttribute('aria-pressed', String(i + 1 === entry?.mood)); b.classList.toggle('last', small() && !entry && lastEntry(todayStr())?.mood === i + 1); });
+  $('feel-word').textContent = FEELINGS[(entry || (small() && lastEntry(todayStr())))?.mood - 1] || '';
   feel.hidden = !entry;                                     // the words come after the face
   if (document.activeElement !== feel) { feel.value = entry?.note || ''; fit(feel); }       // never overwritten while you type
-  return show && !entry;
+  return show && !entry && !small();
 }
 function keepWords() { const e = state.journal.find((x) => x.id === entryId), note = $('feel').value.trim() || null; if (e && e.note !== note) updateEntry(entryId, { note }); }
 function leave() { clearTimeout(leaving); keepWords(); entryId = null; $('feel').blur(); drawDay(); }
@@ -149,7 +215,7 @@ export function initConditions() {
   drawDay();
 }
 
-// Weather and mail cards for the Daily data page. add(source, card) puts a card under the heading of its source.
+// Weather and mail cards for the Data page. add(source, card) puts a card under the heading of its source.
 export function conditionCards(add) {
   const card = (source, tab, ...parts) => { const c = el('div', 'tile click'); c.append(...parts); c.onclick = () => openSettings(tab); add(source, c); };
   const wx = weatherNow(), dl = daylight(), mail = helper.mail;

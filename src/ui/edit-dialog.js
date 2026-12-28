@@ -1,7 +1,8 @@
 // The "edit a task" pop-up. The HTML for it is in index.html; this file fills it and handles its buttons.
 import { $ } from './dom.js';
 import { state } from '../core/state.js';
-import { byId, directionById, createGoal, updateTask, deleteTask } from '../core/model.js';
+import { byId, directionById, createGoal, updateTask, deleteTask, setNotes } from '../core/model.js';
+import { markdown, tick } from '../core/markdown.js';
 import { todayStr } from '../core/dates.js';
 import { cleanRule, describe, weekdayOf } from '../core/repeat.js';
 
@@ -37,12 +38,31 @@ function repeatFromForm() {
   return v || null;
 }
 
+// Notes are Markdown. With something in them you first see them readable, and can tick the boxes; "Edit" or a press on the text shows what you typed.
+function showNotes(read) {
+  const text = $('e-notes'), box = $('e-read');
+  box.hidden = !read; text.hidden = read; $('e-box').hidden = read;
+  $('e-write').hidden = !read && !text.value.trim(); $('e-write').textContent = read ? 'Edit' : 'Read';
+  if (!read) return;
+  box.replaceChildren(markdown(text.value, (line, on) => {
+    const t = byId(editingId), saved = t && (t.notes || '') === text.value;
+    text.value = tick(text.value, line, on);
+    if (saved) setNotes(t, text.value);                   // a tick counts at once; words you are still changing wait for Save
+    showNotes(true);
+  }));
+}
+// "- [ ] " on a new line where you are typing, or in front of the line you are on when that is still empty.
+function addBox() {
+  const text = $('e-notes'), at = text.selectionEnd, before = text.value.slice(0, at), fresh = !before || before.endsWith('\n');
+  text.setRangeText((fresh ? '' : '\n') + '- [ ] ', at, at, 'end'); text.focus(); text.oninput();
+}
+
 export function openEdit(id) {
   const t = byId(id); if (!t) return;
   editingId = id;
   $('e-title').value = t.title; $('e-due').value = t.due || '';
   $('e-notes').value = t.notes || ''; $('e-done').checked = t.done;
-  fillGoals($('e-goal'), t.goalId || ''); fillRepeat(t.repeat);
+  fillGoals($('e-goal'), t.goalId || ''); fillRepeat(t.repeat); showNotes(!!(t.notes || '').trim());
   dlg.showModal();
 }
 
@@ -68,6 +88,22 @@ export function askNewGoal(sel) {
 export function initEditDialog() {
   $('e-repeat').onchange = () => { $('e-every').hidden = $('e-repeat').value !== 'every'; };
   $('e-goal').onchange = () => askNewGoal($('e-goal'));
+  $('e-write').onclick = () => { const read = $('e-read').hidden; showNotes(read); if (!read) $('e-notes').focus(); };
+  $('e-read').onclick = (e) => {                          // the words next to a box tick it too
+    if (e.target.closest('a, input')) return;
+    const item = e.target.closest('li.check');
+    if (item) item.querySelector('input').click(); else { showNotes(false); $('e-notes').focus(); }
+  };
+  $('e-box').onclick = addBox;
+  $('e-notes').oninput = () => { $('e-write').hidden = !$('e-notes').value.trim(); };
+  // Enter on a line with a box starts the next box; on an empty one it ends the list.
+  $('e-notes').onbeforeinput = (e) => {
+    if (e.inputType !== 'insertLineBreak' && e.inputType !== 'insertParagraph') return;
+    const text = e.target, at = text.selectionStart, from = text.value.lastIndexOf('\n', at - 1) + 1, m = /^(\s*[-*+] )\[[ xX]\] (.*)$/.exec(text.value.slice(from, at));
+    if (!m || at !== text.selectionEnd) return;
+    e.preventDefault();
+    if (m[2]) text.setRangeText(`\n${m[1]}[ ] `, at, at, 'end'); else text.setRangeText('', from, at, 'end');
+  };
   $('e-cancel').onclick = () => dlg.close();
   $('e-today').onclick = () => { $('e-due').value = todayStr(); };
   $('e-delete').onclick = () => {

@@ -3,6 +3,18 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.6.0
+- Device numbers: the phone app leads. The laptop only adds what Health Connect does not have, so two readings of the same thing no longer mix.
+- "Daily data" is now called "Data", with calories burned. In the phone app: today's heart rate as a line, with the time of the last beat.
+- Body Battery says from what time it is.
+- Task notes are Markdown, with boxes you can tick ("+ Tick box"). A repeating task starts its next round with open boxes.
+- Phone app: quiet reminders, at most two a day, without sound and without task names. Off until you switch them on in Settings.
+- Phone app: Body Battery, stress and sleep score straight from Garmin, with your own key. The key stays on the phone, encrypted.
+- Scroll bars match the page.
+- Sun and moon stand where they really are for your place: low in winter, high in summer, and no moon when it is not up. They no longer cover the name of the city.
+- Your day on a phone is one block without words: six numbers from today (press them to open Data or the journal), a glass of water that fills up, and how you feel.
+- Data: parts you can fold away (tasks, body metrics, weather, mail). Lines instead of bars, for 2 weeks, 3 months or a year; a number that is not from today says its day.
+
 ## 0.5.5
 - Calendar: "+ Add" on every day from today on. Type something new, or tick several of your tasks and put them on that day.
 - Tasks: "Find repeats" shows what you have more than once. Keep one or leave them; it can be undone while the window is open.

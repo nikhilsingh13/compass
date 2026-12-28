@@ -1,6 +1,8 @@
 // What you can DO to your data. Pages call these instead of editing arrays themselves.
 // Each one changes the data, then saves and redraws (commit), unless a comment says otherwise.
-import { state, commit, persist } from './state.js';
+import { untick } from './markdown.js';
+import { state, commit, persist, notify } from './state.js';
+import { db } from '../db/db.js';
 import { todayStr, ymd } from './dates.js';
 import { cleanRule, nextAfter } from './repeat.js';
 import { combined, nameKey } from './doubles.js';
@@ -31,6 +33,7 @@ function finishRepeating(t) {
     starred: !!t.starred, repeat: null, created: now });
   if (t.repeat === 'monthly' && t.due) t.repeat = 'monthly:' + Number(t.due.slice(8));   // older rule: remember the day
   t.due = nextAfter(t.repeat, t.due, todayStr()) || t.due;
+  t.notes = untick(t.notes);                             // next time the list starts fresh
 }
 export function markDone(t, value) {
   if (value && t.repeat) finishRepeating(t); else setDone(t, value);
@@ -86,6 +89,7 @@ export function mergeTasks(lists) {
     commit();
   };
 }
+export function setNotes(t, notes) { t.notes = notes; commit(); }
 export function toggleStar(t) { t.starred = !t.starred; commit(); }
 export function moveTask(t, due) { t.due = due; commit(); }
 export function updateTask(t, { title, due, notes, done, goalId, repeat }) {
@@ -133,5 +137,17 @@ export const lastEntry = (date) => state.journal.filter((e) => e.date === date &
 export function addEntry(values) { const e = { id: newId(), at: new Date().toISOString(), date: todayStr(), mood: null, note: null, battery: null, topics: null, ...values }; state.journal.push(e); commit(); return e; }
 export function updateEntry(id, values) { const e = state.journal.find((x) => x.id === id); if (e) { Object.assign(e, values); commit(); } }
 export function deleteEntry(id) { state.journal = state.journal.filter((e) => e.id !== id); commit(); }
+
+// Glasses of water today. Kept with the device numbers, so it reaches your other devices.
+const WATER = 'drink.water';
+let pouring = 0;
+export const glasses = () => state.metrics.find((m) => m.metric === WATER && m.date === todayStr())?.value || 0;
+export async function drink(n) {
+  const row = { date: todayStr(), metric: WATER, source: 'you', value: Math.max(0, glasses() + n) };
+  state.metrics = [...state.metrics.filter((m) => !(m.metric === WATER && m.date === row.date)), row]; notify();      // seen at once, also with quick taps
+  pouring++;
+  const saved = await db.putMetrics([row]);
+  if (!--pouring && saved) { state.metrics = saved.metrics; notify(); }
+}
 
 export function saveDay(date, values) { state.days[date] = values; commit(); }

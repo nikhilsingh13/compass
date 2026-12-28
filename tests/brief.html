@@ -2,8 +2,9 @@
 <meta charset="utf-8"><title>Compass brief tests</title>
 <body style="font:14px monospace;background:#111;color:#ddd;padding:1rem"><pre id="out">running…</pre>
 <script type="module">
-import { usualMinutes, todayOrder, browseOrder, taskCounts, dayFacts, splitText, finishedPerDay, cleanTopics } from '../src/core/brief.js';
+import { waterGoal, usualMinutes, todayOrder, browseOrder, taskCounts, dayFacts, splitText, finishedPerDay, cleanTopics } from '../src/core/brief.js';
 import { markdown, plain } from '../src/core/markdown.js';
+import { newReadings, phoneReadings } from '../src/core/readings.js';
 import { doubles, combined, lookAlikes } from '../src/core/doubles.js';
 const out = []; let bad = 0;
 const is = (got, want, name) => { const good = got === want; out.push((good ? 'PASS ' : 'FAIL ') + name + (good ? '' : ` (got ${got}, want ${want})`)); if (!good) bad++; };
@@ -25,6 +26,14 @@ is(JSON.stringify(taskCounts([T('a'), T('b', { due: null }), T('c', { done: true
 is(dayFacts({}), '', 'nothing known: no facts');
 is(dayFacts({ hours: 0, score: 0 }), 'Slept 0 hours. Sleep score 0 of 100', 'zero counts as known');
 is(finishedPerDay([{ done: true, completedAt: new Date(2026, 0, 2, 0, 30).toISOString() }, { done: true, completedAt: new Date(2026, 0, 1, 23, 30).toISOString() }, { done: true, completedAt: null }, { done: false }], ['2025-12-31', '2026-01-01', '2026-01-02']).join(), '0,1,1', 'finished per day, by your own clock');
+is([waterGoal([]), waterGoal([2500, 2500]), waterGoal([2500, 300]), waterGoal([1200]), waterGoal([9000])].join(), '8,8,8,6,12', 'water: from what you burn, days without the watch left out, never too little or too much');
+// Device numbers: the phone leads, the laptop fills in the rest
+const R = (date, metric, value, source = 'garmin') => ({ date, metric, source, value }), names = (l) => l.map((r) => `${r.date.slice(8)} ${r.metric} ${r.value}`).join(', ');
+const kept = [R('2026-12-21', 'distance', 6.8), R('2026-12-22', 'steps', 900)], byPhone = phoneReadings([R('2026-12-21', 'distance', 7.2), R('2026-12-22', 'steps', 900), R('2026-12-22', 'meditation', 5, 'phone')], kept, today);
+is(names(byPhone), '21 distance 7.2, 22 meditation 5, 22 phone.garmin 1', 'the phone writes what differs, also when it is lower, and marks the day');
+const mark = R('2026-12-22', 'phone.garmin', 1, 'phone');
+is(names(newReadings([R('2026-12-21', 'distance', 9), R('2026-12-22', 'steps', 5000), R('2026-12-23', 'steps', 10), R('2026-12-22', 'body.now', 48), R('2026-12-22', 'weight.kg', 70, 'withings')], [...kept, mark], {})), '23 steps 10, 22 body.now 48, 22 weight.kg 70', 'the laptop only adds later days, and what the phone cannot read');
+is(names(newReadings([R('2026-12-22', 'steps', 5000)], kept, {})), '22 steps 5000', 'without the phone the laptop writes as before');
 // Tasks you have twice
 const D = (id, title, extra = {}) => T(id, { title, due: null, ...extra }), found = (...l) => doubles(l).map((g) => g.tasks.map((t) => t.id).join('') + (g.differ.length ? '!' + g.differ.join() : '')).join(' ');
 is(found(D('a', 'Water plants'), D('b', '  water  PLANTS. '), D('c', 'Water the plants')), 'ab', 'capitals, spaces and a closing dot do not count; other words do');

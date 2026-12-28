@@ -19,6 +19,7 @@
     <symbol id="i-dark" viewBox="0 0 24 24"><path d="M19 14A8 8 0 0 1 10 5a8 8 0 1 0 9 9z"/></symbol>
     <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.500 1.500A3.300 3.300 0 0 0 7 18z"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h7"/></symbol>
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></symbol>
     <symbol id="i-tick" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
     <symbol id="i-feel1" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7.500 10.500l2.500-1M16.500 10.500l-2.500-1M8.500 16.500c2-2.500 5-2.500 7 0"/></symbol>
@@ -56,7 +57,7 @@
       <button data-go="tasks">Tasks</button>
       <button data-go="calendar">Calendar</button>
       <button data-go="journal">Journal</button>
-      <button data-go="daily">Daily data</button>
+      <button data-go="daily">Data</button>
     </nav>
     <div class="tools">
       <button id="sync-chip" class="chip" hidden></button>
@@ -147,7 +148,11 @@
         <input id="e-every" type="number" min="1" max="999" value="2" aria-label="Number of days" hidden>
       </label>
       <label>Goal <select id="e-goal"></select></label>
-      <label>Notes <textarea id="e-notes" rows="3"></textarea></label>
+      <div class="notes">
+        <div class="pair"><label for="e-notes">Notes</label><span><button type="button" id="e-box" class="ghost">+ Tick box</button><button type="button" id="e-write" class="ghost">Edit</button></span></div>
+        <textarea id="e-notes" rows="4"></textarea>
+        <div id="e-read" hidden></div>
+      </div>
       <label class="row"><input id="e-done" type="checkbox"> Done</label>
       <div class="buttons">
         <button type="button" id="e-delete" class="danger">Delete</button>

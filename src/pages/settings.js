@@ -29,6 +29,10 @@ function backupPane(p) {
   p.append(el('h3', 'ptitle', 'Backup'), note('One file with your tasks, goals, journal, focus sessions, settings and what you entered by hand. Numbers from Garmin and Withings are not in it. Loading adds what is missing; it never removes anything.'), row);
 }
 
+// The phone app adds its own page here: a name, what to draw, and whether it is on.
+const extra = [];
+export function addPane(id, label, draw, status) { extra.push({ id, label, draw, status }); if (currentPage() === 'settings') refresh(); }
+
 function connectorPane(p) {
   const c = CONNECTORS.find((x) => x.id === tab) || CONNECTORS[0], status = c.status();
   const head = el('div', 'head');
@@ -48,12 +52,14 @@ export function render(root) {
   };
   nav.append(el('div', 'ngroup', 'General'));
   item('now', 'Today page'); item('focus', 'Focus'); item('backup', 'Backup');
+  extra.forEach((x) => item(x.id, x.label, x.status()));
   nav.append(el('div', 'ngroup', 'Connectors'));
   CONNECTORS.forEach((c) => item(c.id, c.name, c.status()));
 
   if (tab === 'now') nowPane(pane);
   else if (tab === 'focus') renderFocus(pane);
   else if (tab === 'backup') backupPane(pane);
+  else if (extra.some((x) => x.id === tab)) extra.find((x) => x.id === tab).draw(pane);
   else connectorPane(pane);
 
   const wrap = el('div', 'settings');

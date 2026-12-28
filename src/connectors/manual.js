@@ -14,6 +14,6 @@ export const manual = {
   },
   pane(p) {
     p.append(checkRow('Ask for sleep quality', settings.manual.quality, (v) => { settings.manual.quality = v; saveSettings(); }));
-    p.append(note(`Check-ins stored on this device: ${Object.keys(state.days).length}. The form is on the Daily data page, unless a device measures your sleep.`));
+    p.append(note(`Check-ins stored on this device: ${Object.keys(state.days).length}. The form is on the Data page, unless a device measures your sleep.`));
   },
 };

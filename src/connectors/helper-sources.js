@@ -34,7 +34,7 @@ const device = (id, name, provides, blurb) => ({
   pane: pane(id),
 });
 
-export const garmin = device('garmin', 'Garmin', ['sleep.hours', 'sleep.score', 'body.battery', 'hr.resting', 'steps', 'workout', 'weight.kg', 'sleep.start', 'sleep.end', 'sleep.deep', 'sleep.rem', 'sleep.stress', 'spo2', 'breathing', 'body.now', 'distance', 'floors', 'hr.min', 'hr.max', 'stress.day', 'spo2.min', 'breathing.day', 'synced'],
+export const garmin = device('garmin', 'Garmin', ['sleep.hours', 'sleep.score', 'body.battery', 'hr.resting', 'steps', 'workout', 'weight.kg', 'sleep.start', 'sleep.end', 'sleep.deep', 'sleep.rem', 'sleep.stress', 'spo2', 'breathing', 'body.now', 'kcal', 'distance', 'floors', 'hr.min', 'hr.max', 'stress.day', 'spo2.min', 'breathing.day', 'synced'],
   'Sleep, Body Battery, resting heart rate, steps and weight, through Garmin\'s official Personal API. You make the key yourself on connect.garmin.com; it expires after the time you choose, and then you make a new one.');
 export const withings = device('withings', 'Withings', ['weight.kg', 'body.fat', 'body.fatkg', 'body.muscle', 'body.water', 'body.bone', 'body.visceral', 'body.age', 'body.kcal', 'scale.pulse', 'sleep.hours', 'sleep.score'],
   'Weight and sleep from a Withings device, through their public API. Needs your own free Withings developer app.');
