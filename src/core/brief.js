@@ -32,8 +32,8 @@ export function waterGoal(kcal) {
 }
 
 // How many tasks are open, and how many were marked done today (your own clock; a finished repeat counts, taking the tick away uncounts it).
-export function taskCounts(tasks, today) {
-  return { open: tasks.filter((t) => !t.done).length, finished: tasks.filter((t) => t.done && t.completedAt && ymd(new Date(t.completedAt)) === today).length };
+export function taskCounts(tasks, today, active = tasks) {
+  return { open: active.filter((t) => !t.done).length, finished: tasks.filter((t) => t.done && t.completedAt && ymd(new Date(t.completedAt)) === today).length };
 }
 
 // Topics of a journal entry: at most three, short, each once.

@@ -397,3 +397,8 @@ body[data-page="calendar"] .bar-side { display: none; }
 .verse .k { display: flex; align-items: center; gap: 14px; margin-top: 6px; } .verse .k button { min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font-size: inherit; } .verse .k .icon { min-width: 40px; display: grid; place-items: center; } .verse .k button:hover, .verse .icon.on { color: var(--text); } .verse .icon.on svg path { fill: currentColor; } .verse .icon:disabled { opacity: 1; }
 .rest summary { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 40px; cursor: pointer; list-style: none; } .rest summary::-webkit-details-marker { display: none; } .page .rest summary h3 { margin: 0; } .rest summary svg { width: 15px; height: 15px; transform: rotate(180deg); transition: transform .2s; } .rest details[open] summary svg { transform: rotate(-90deg); }
 @media (max-width: 800px) { .verse .sa { font-size: 17px; } }
+
+/* The archive, below Find repeats */
+.goalhead .icon svg.i { width: 17px; height: 17px; } .archive:empty { display: none; } .archive summary { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; cursor: pointer; list-style: none; color: var(--muted); } .archive summary::-webkit-details-marker { display: none; }
+.arch { display: flex; align-items: flex-start; gap: 10px; border-top: 1px solid var(--line); } .arch details { flex: 1; min-width: 0; } .arch .name { color: var(--text); overflow-wrap: anywhere; } .archive .quiet { flex: none; padding: 0 4px; }
+.archive .tasks .t { min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }

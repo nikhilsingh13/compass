@@ -11,6 +11,15 @@ function passwordBox(placeholder, label) {
   return i;
 }
 
+async function turnOff() {
+  if (!confirm('Turn off end-to-end encryption? The Drive copy will be protected by your Google account only.')) return;
+  try { await sync.disableE2E(); }
+  catch (e) {
+    if (!e.plain || !confirm('The Drive copy is already without encryption. Did you turn encryption off yourself on another device? If not, press Cancel: somebody may have replaced the file.')) throw e;
+    await sync.disableE2E(true);
+  }
+  refresh();
+}
 function pane(p) {
   const st = sync.getState(), msg = note('');
   // A button that disables itself while it works and shows any error under it.
@@ -41,9 +50,9 @@ function pane(p) {
       guarded('Unlock', async () => { await sync.unlock(pass.value); pass.value = ''; refresh(); }, 'primary'));
   } else if (sync.isE2E() && !sync.isKeyless()) {
     p.append(note('On. Only your passphrase can open the Drive copy, and this device remembers the key. If you forget the passphrase, the Drive copy cannot be recovered (your local data is unaffected).'),
-      guarded('Turn off encryption', async () => { if (confirm('Turn off end-to-end encryption? The Drive copy will be protected by your Google account only.')) { await sync.disableE2E(); refresh(); } }));
+      guarded('Turn off encryption', turnOff));
   } else {
-    if (sync.isKeyless()) p.append(guarded('Turn off encryption', async () => { if (confirm('Turn off end-to-end encryption? The Drive copy will be protected by your Google account only.')) { await sync.disableE2E(); refresh(); } }));
+    if (sync.isKeyless()) p.append(guarded('Turn off encryption', turnOff));
     const pass = passwordBox('Passphrase (12+ characters)', 'Passphrase'), again = passwordBox('Repeat passphrase', 'Repeat passphrase');
     p.append(note('Off. The Drive copy is protected by your Google account. Turn this on for a passphrase only you know, so even Google cannot read it. Older unencrypted versions may stay in Drive version history for about 30 days.'), pass, again,
       guarded('Turn on encryption', async () => { await sync.enableE2E(pass.value, again.value); pass.value = again.value = ''; refresh(); }));

@@ -1,6 +1,7 @@
 // The Calendar page (FullCalendar, loaded from vendor/). A task with a date is an event for the whole day, one with a time is a block you can move and stretch.
 import { $ } from '../../ui/dom.js';
 import { state } from '../../core/state.js';
+import { activeTasks } from '../../core/archive.js';
 import { byId, moveBlock } from '../../core/model.js';
 import { LENGTH, toMinutes } from '../../core/blocks.js';
 import { ymd, todayStr } from '../../core/dates.js';
@@ -17,7 +18,7 @@ let calendar, shown = 0;
 const MORE = 'more ', unfolded = new Set(), few = () => (innerHeight < 500 && innerWidth > 800 ? 2 : 3);      // a phone held sideways has little height
 function events() {
   const FEW = few(), out = [], days = new Map(), base = (t) => ({ id: t.id, title: t.title, classNames: t.done ? ['done'] : [] });
-  state.tasks.forEach((t) => {
+  activeTasks().forEach((t) => {
     if (!t.due) return;
     if (t.at) out.push({ ...base(t), start: `${t.due}T${t.at}`, end: until(t), allDay: false, place: 0 });
     else if (days.has(t.due)) days.get(t.due).push(t); else days.set(t.due, [t]);

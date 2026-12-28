@@ -1,7 +1,7 @@
 // The "edit a task" pop-up. The HTML for it is in index.html; this file fills it and handles its buttons.
 import { $ } from './dom.js';
-import { state } from '../core/state.js';
-import { byId, directionById, createGoal, updateTask, deleteTask, setNotes } from '../core/model.js';
+import { activeGoals, activeDirections, setArchived } from '../core/archive.js';
+import { byId, goalById, directionById, createGoal, updateTask, deleteTask, setNotes } from '../core/model.js';
 import { markdown, tick } from '../core/markdown.js';
 import { todayStr } from '../core/dates.js';
 import { cleanRule, describe, weekdayOf } from '../core/repeat.js';
@@ -74,14 +74,15 @@ export function openEdit(id) {
   editingId = id;
   $('e-title').value = t.title; $('e-due').value = t.due || ''; fillBlock(t);
   $('e-notes').value = t.notes || ''; $('e-done').checked = t.done;
-  fillGoals($('e-goal'), t.goalId || ''); fillRepeat(t.repeat); showNotes(!!(t.notes || '').trim());
+  fillGoals($('e-goal'), t.goalId || ''); fillRepeat(t.repeat); $('e-archive').textContent = t.archived ? 'Bring back' : 'Archive'; showNotes(!!(t.notes || '').trim());
   dlg.showModal();
 }
 
 // The goal menu, also used by the + in the corner.
 export function fillGoals(sel, selected) {
   sel.replaceChildren(new Option('(no goal)', ''));
-  state.goals.forEach((g) => {
+  const now = goalById(selected), goals = activeGoals();
+  (now && !goals.includes(now) ? [now, ...goals] : goals).forEach((g) => {
     const d = directionById(g.directionId);
     sel.append(new Option((d ? d.name + ' › ' : '') + g.name, g.id));
   });
@@ -92,7 +93,7 @@ export function askNewGoal(sel) {
   if (sel.value !== '__new') return;
   const name = (prompt('Name of the new goal:') || '').trim();
   if (!name) { fillGoals(sel, ''); return; }
-  const known = state.directions.map((d) => d.name).join(', ') || 'none yet';
+  const known = activeDirections().map((d) => d.name).join(', ') || 'none yet';
   const dname = (prompt(`Which direction is it part of?\nExisting: ${known}`) || '').trim();
   fillGoals(sel, createGoal(name, dname).id);
 }
@@ -120,6 +121,7 @@ export function initEditDialog() {
   };
   $('e-cancel').onclick = () => dlg.close();
   $('e-today').onclick = () => { $('e-due').value = todayStr(); };
+  $('e-archive').onclick = () => { const t = byId(editingId); if (t) setArchived(t, !t.archived); dlg.close(); };
   $('e-delete').onclick = () => {
     if (!confirm('Delete this task?')) return;
     deleteTask(editingId);

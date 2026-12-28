@@ -3,6 +3,11 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.7.1
+- Archive a direction, a goal or a task: it stays, with everything in it, but no longer shows. The archive is at the bottom of Tasks, where you can look inside or bring it back.
+- Sync: what an older version does not know is no longer wiped by it.
+- Safer: a device with a wrong clock or a damaged Drive file can no longer undo your changes or lock you out, a broken weather answer cannot stop Compass, and a Drive copy without encryption is never taken over unasked.
+
 ## 0.7.0
 - Give a task a time and it is a block in the calendar, with a length (30 minutes unless you change it). Move it, stretch it, or press a free hour in the week to fill it. Without a time it stays a task for the day.
 - Today: a verse for the day in Sanskrit, with its meaning in English or Hindi. The bookmark keeps it in your journal. You can turn it off in Settings.

@@ -1,7 +1,7 @@
 // Plan one day: type something new, or tick tasks you already have and put them all on that day. With a time they become blocks, one after the other.
 // Unfinished tasks from past days come first, then starred ones, then the rest by goal. Planned later days are only found by searching.
 import { el, button, note, input } from '../../ui/dom.js';
-import { state } from '../../core/state.js';
+import { activeTasks } from '../../core/archive.js';
 import { goalPath } from '../../ui/lists.js';
 import { planDay, tasksOn } from '../../core/model.js';
 import { todayStr, shortDate } from '../../core/dates.js';
@@ -32,7 +32,7 @@ export function openPlan(day, at = null) {
 
   function count() { add.disabled = !picked.size; add.textContent = picked.size ? `Add ${picked.size} to ${name}` : `Add to ${name}`; }
   function draw() {
-    const typed = words.value.trim(), found = choices(state.tasks, date, todayStr(), typed), open = tasksOn(date).filter((t) => !t.done);
+    const typed = words.value.trim(), found = choices(activeTasks(), date, todayStr(), typed), open = tasksOn(date).filter((t) => !t.done);
     there.textContent = open.length ? 'Already there: ' + open.slice(0, 4).map((t) => t.title).join(', ') + (open.length > 4 ? ` and ${open.length - 4} more` : '') : 'Nothing planned yet.';
     fresh.hidden = !typed; fresh.textContent = `+ Add “${typed}”`;
     list.replaceChildren(...found.slice(0, shown).map((t) => {

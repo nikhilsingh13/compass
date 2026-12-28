@@ -3,11 +3,13 @@ import { el, note, input, button } from '../ui/dom.js';
 import { addForm } from '../ui/widgets.js';
 import { pager, row, starFirst } from '../ui/lists.js';
 import { state } from '../core/state.js';
+import { activeTasks } from '../core/archive.js';
 import { addTask, moveTask } from '../core/model.js';
 import { todayStr, ymd, lastDays } from '../core/dates.js';
 import { taskCounts, finishedPerDay } from '../core/brief.js';
 import { spark } from '../features/conditions.js';
 import { openTidy, doublesLeft } from '../features/tidy.js';
+import { drawArchive } from './archive.js';
 import { drawGoals, atTop } from './directions.js';
 
 export const wide = true;
@@ -17,7 +19,7 @@ const matches = { all: () => true, open: (t) => !t.done, done: (t) => t.done, un
 let filter = 'open', query = '', view = 'goals';       // remembered while the app is open
 
 function numbers(today) {
-  const box = el('div', 'tiles numbers'), { open, finished } = taskCounts(state.tasks, today), planned = state.tasks.filter((t) => !t.done && t.due);
+  const box = el('div', 'tiles numbers'), { open, finished } = taskCounts(state.tasks, today, activeTasks()), planned = activeTasks().filter((t) => !t.done && t.due);
   const tile = (label, n, line, ...more) => { const t = el('div', 'tile'); t.append(el('span', 'k', label), el('div', 'wbig', n.toLocaleString('en')), el('div', 'src', line), ...more); box.append(t); };
   const late = planned.filter((t) => t.due < today).length, days = finishedPerDay(state.tasks, lastDays(14).map(ymd)), week = days.slice(-7).reduce((a, b) => a + b, 0);
   tile('Today', planned.filter((t) => t.due === today).length, late ? `${late.toLocaleString('en')} from earlier days` : 'nothing left from earlier');
@@ -37,7 +39,7 @@ export function render(root) {
 
   function list() {
     const needle = query.trim().toLowerCase();
-    const found = state.tasks.filter((t) => matches[filter](t) && t.title.toLowerCase().includes(needle))
+    const found = activeTasks().filter((t) => matches[filter](t) && t.title.toLowerCase().includes(needle))
       .sort((a, b) => starFirst(a, b) || (a.due || '9999').localeCompare(b.due || '9999'));
     body.append(note(`${found.length} task(s)`), pager(found, 10, (t) => {
       const li = row(t, true);
@@ -55,6 +57,6 @@ export function render(root) {
   search.oninput = () => { query = search.value; draw(); };
   controls.append(pick, search, select);
   const twice = doublesLeft().length;
-  root.append(el('h2', 'page-title', 'Tasks'), numbers(today), controls, body, button(twice ? `Find repeats · ${twice}` : 'Find repeats', openTidy, 'quiet tidy'));
+  root.append(el('h2', 'page-title', 'Tasks'), numbers(today), controls, body, button(twice ? `Find repeats · ${twice}` : 'Find repeats', openTidy, 'quiet tidy'), drawArchive());
   draw();
 }

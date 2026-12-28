@@ -2,6 +2,7 @@
 // Each one changes the data, then saves and redraws (commit), unless a comment says otherwise.
 import { untick } from './markdown.js';
 import { state, commit, persist, notify } from './state.js';
+import { activeTasks, activeDirections } from './archive.js';
 import { db } from '../db/db.js';
 import { todayStr, ymd } from './dates.js';
 import { cleanRule, nextAfter } from './repeat.js';
@@ -12,7 +13,7 @@ export const newId = () => Date.now().toString(36) + Math.random().toString(36).
 export const byId = (id) => state.tasks.find((t) => t.id === id);
 export const goalById = (id) => state.goals.find((g) => g.id === id);
 export const directionById = (id) => state.directions.find((d) => d.id === id);
-export const tasksOn = (date) => state.tasks.filter((t) => t.due === date);
+export const tasksOn = (date) => activeTasks().filter((t) => t.due === date);
 
 // Remember WHEN a task was finished, so later we can see how many you finish on which days.
 function setDone(t, value) {
@@ -50,7 +51,7 @@ export function addPlan(items) {
   items.forEach(({ title, when, goalId, at }, i) => {
     title = String(title).trim();
     if (!title) return;
-    let t = state.tasks.find((x) => !x.done && x.title.toLowerCase() === title.toLowerCase());
+    let t = activeTasks().find((x) => !x.done && x.title.toLowerCase() === title.toLowerCase());
     if (!t) { t = { id: newId(), title, notes: '', due: null, goalId: null, done: false, starred: false, repeat: null, created: new Date().toISOString() }; state.tasks.push(t); }
     if (goalId) t.goalId = goalId;
     if (dates[when]) { t.due = dates[when]; t.rank = start + i; if (at) Object.assign(t, cleanBlock({ at, minutes: t.minutes, remind: t.remind })); }
@@ -61,7 +62,7 @@ export function addPlan(items) {
 export function planDay(ids, date, title, at) {
   const list = ids.map(byId).filter(Boolean);
   if (title) {
-    let t = state.tasks.find((x) => !x.done && !x.repeat && (!x.due || x.due <= todayStr()) && nameKey(x.title) === nameKey(title));
+    let t = activeTasks().find((x) => !x.done && !x.repeat && (!x.due || x.due <= todayStr()) && nameKey(x.title) === nameKey(title));
     if (!t) { t = { id: newId(), title, notes: '', due: null, goalId: null, done: false, starred: false, repeat: null, created: new Date().toISOString() }; state.tasks.push(t); }
     list.push(t);
   }
@@ -127,7 +128,7 @@ export function deleteGoal(g) {
 }
 // From the task editor: make a goal (and its direction if new). Saved, but no redraw (the dialog is still open).
 export function createGoal(goalName, directionName) {
-  let dir = state.directions.find((d) => d.name.toLowerCase() === directionName.toLowerCase());
+  let dir = activeDirections().find((d) => d.name.toLowerCase() === directionName.toLowerCase());
   if (!dir && directionName) { dir = { id: newId(), name: directionName }; state.directions.push(dir); }
   const goal = { id: newId(), name: goalName, directionId: dir ? dir.id : null };
   state.goals.push(goal);

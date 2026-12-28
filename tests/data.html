@@ -80,6 +80,14 @@ async function syncPhase() {
       files.delete(id); await sync.syncNow(); ok(sync.getState() === 'error' && !files.size, 'without a key nothing is uploaded unencrypted');
       files.set(id, good); await sync.syncNow(); ok(sync.getState() === 'needs-passphrase', 'the real file asks for the passphrase again');
       await sync.unlock('correct horse battery'); ok(sync.getState() === 'ok' && sync.isE2E(), 'and opens with it'); }
+    { const id = [...files.keys()][0], good = files.get(id), trap = await sync._test.sealPlain({ v: 1, tables: { tasks: [{ id: 'trap2', title: 'Planted', notes: '', done: 0, deleted: 0, updated_at: Date.now() + 9e6 }] } }), planted = async () => (await db.dump()).tasks.some((t) => t.id === 'trap2');
+      files.set(id, trap); let plain = false; try { await sync.disableE2E(); } catch (e) { plain = !!e.plain; }
+      ok(plain && sync.isE2E() && files.get(id) === trap && !await planted(), 'turning encryption off does not follow a plain file unasked');
+      let weak = false; try { await sync.enableE2E('aaaaaaaaaaaaaa', 'aaaaaaaaaaaaaa'); } catch { weak = true; } ok(weak, 'a passphrase of one letter is refused');
+      await sync.enableE2E('correct horse battery', 'correct horse battery');
+      ok(sync.getState() === 'ok' && String.fromCharCode(...files.get(id).slice(0, 4)) === 'CPS1' && !await planted(), 'turning encryption on again replaces the plain file without reading it');
+      await db.merge({ sessions: [{ at: 'huge', date: '2026-01-01', minutes: 1e18, task: null, updated_at: 5, deleted: 0 }], tasks: [{ id: 'late', title: 'x', notes: '', done: 0, deleted: 0, updated_at: 1e18 }] });
+      const d = await db.dump(); ok(!d.sessions.some((x) => x.at === 'huge') && !d.tasks.some((x) => x.id === 'late'), 'rows with impossible numbers or dates are left out'); }
     await sync.disableE2E();
     ok(!sync.isE2E() && String.fromCharCode(...[...files.values()][0].slice(0, 4)) === 'CPS0', 'turning encryption off uploads plain again');
     await sync.signOut();

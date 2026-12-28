@@ -3,6 +3,7 @@ import { el, button, iconBtn, icon } from '../ui/dom.js';
 import { row, dateButton, goalPath } from '../ui/lists.js';
 import { openEdit } from '../ui/edit-dialog.js';
 import { state } from '../core/state.js';
+import { activeTasks } from '../core/archive.js';
 import { makeFirst, markDone, lastEntry, addEntry, deleteEntry } from '../core/model.js';
 import { settings, saveSettings } from '../core/settings.js';
 import { readJSON, writeJSON } from '../core/storage.js';
@@ -29,10 +30,10 @@ function facts(today) {
 }
 
 const clockNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-const running = () => state.tasks.find((t) => isRunning(t, todayStr(), clockNow()))?.id;      // the block you are in comes first, until it ends
+const running = () => activeTasks().find((t) => isRunning(t, todayStr(), clockNow()))?.id;      // the block you are in comes first, until it ends
 // Every open task in the order of the arrows, and the one to show.
 function where() {
-  const today = todayStr(), due = todayOrder(state.tasks, today, clockNow()), all = browseOrder(state.tasks, today, clockNow()), f = focusStatus();
+  const today = todayStr(), tasks = activeTasks(), due = todayOrder(tasks, today, clockNow()), all = browseOrder(tasks, today, clockNow()), f = focusStatus();
   if (first !== (due[0] || {}).id) { first = (due[0] || {}).id; looking = null; }     // your plan changed: back to the top
   const focused = (f.focusing || f.paused) && all.find((t) => t.id === f.task);
   return { today, due, all, f, focused, t: all.find((t) => t.id === looking) || focused || all[0] };
@@ -57,7 +58,7 @@ function oneThing() {
   const { today, due, all, f, focused, t } = where(), box = el('section', 'one');
   box.id = 'one';
   if (!t) {
-    const any = state.tasks.some((x) => x.done && x.due === today);
+    const any = activeTasks().some((x) => x.done && x.due === today);
     box.append(el('p', 'title', any ? 'Today is done.' : 'Nothing planned yet.'), el('p', 'say', any ? 'Rest, or add what comes next with the + in the corner.' : 'Add something with the + in the corner.'));
     return box;
   }
@@ -118,8 +119,8 @@ function verse() {
 }
 
 function restOfToday() {
-  const today = todayStr(), due = todayOrder(state.tasks, today, clockNow());
-  const box = el('section', 'rest'), done = state.tasks.filter((t) => t.done && t.due === today), others = due.slice(1);
+  const today = todayStr(), tasks = activeTasks(), due = todayOrder(tasks, today, clockNow());
+  const box = el('section', 'rest'), done = tasks.filter((t) => t.done && t.due === today), others = due.slice(1);
   if (!others.length && !done.length) return box;
   const ul = el('ul', 'tasks');
   (showAll ? others : others.slice(0, SHOWN)).forEach((t) => {

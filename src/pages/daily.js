@@ -3,6 +3,7 @@
 import { el, button, note, input, field } from '../ui/dom.js';
 import { seg } from '../ui/widgets.js';
 import { state } from '../core/state.js';
+import { activeTasks } from '../core/archive.js';
 import { saveDay } from '../core/model.js';
 import { settings } from '../core/settings.js';
 import { todayStr, ymd, lastDays } from '../core/dates.js';
@@ -75,7 +76,7 @@ function part(name, ...inside) {
 
 // One box: every open task, and what you marked as done today.
 function tasksTile(today) {
-  const t = el('div', 'tile click'), { open, finished } = taskCounts(state.tasks, today), row = el('div', 'counts');
+  const t = el('div', 'tile click'), { open, finished } = taskCounts(state.tasks, today, activeTasks()), row = el('div', 'counts');
   [[open, 'open'], [finished, 'finished today']].forEach(([n, label]) => { const c = el('div'); c.append(el('div', 'wbig', n.toLocaleString('en')), el('div', 'src', label)); row.append(c); });
   t.append(row); t.onclick = () => go('tasks');
   return t;

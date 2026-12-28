@@ -27,23 +27,26 @@ function setState(s, d) {
 }
 const saveKeyInfo = (ki) => localStorage.setItem(LS.keyinfo, JSON.stringify(ki));
 
-const NOT_ENCRYPTED = 'Encryption is on here, but the Drive copy is not encrypted. Nothing was synced. If you turned encryption off on another device, turn it off here too; otherwise turn it on again. Both are under End-to-end encryption.';
+const NOT_ENCRYPTED = 'Encryption is on here, but the Drive copy is not encrypted. Nothing was synced. If you turned encryption off on another device, turn it off here too. If you did not, somebody may have replaced the file: leave encryption on.';
 
+let plainOk = false, replacing = false, failure = null;      // you said the plain copy is yours; encryption was on already, so a plain copy is replaced, not read; what went wrong last
 // One round: read Drive, merge into the local database, write the combined result back.
 export async function syncNow() {
   if (!isOn()) return;
   if (!hasLiveToken()) { setState('needs-signin'); return; }
   if (running) { again = true; return; }
-  running = true; setState('syncing');
+  running = true; failure = null; setState('syncing');
   try {
     const file = await findFile(), strict = isE2E() && !wantPlain && !turningOn;
     if (!file && strict && isKeyless()) throw new Error(NOT_ENCRYPTED);
     if (file) {
       const r = await readFile(await download(file.id), null);
+      const suspect = r.plain && isE2E() && !plainOk;
+      if (suspect && wantPlain) throw Object.assign(new Error(NOT_ENCRYPTED), { plain: true });
       if (r.plain && strict) throw new Error(NOT_ENCRYPTED);              // somebody may have put it there: neither read it nor follow it
       if (r.needPass) { localStorage.setItem(LS.e2e, '1'); setState('needs-passphrase'); return; }
       if (r.keyinfo) { localStorage.setItem(LS.e2e, '1'); saveKeyInfo(r.keyinfo); }
-      await db.merge(r.obj.tables);                    // announces `compass-synced` itself, so nothing you type meanwhile is lost
+      if (!(suspect && replacing)) await db.merge(r.obj.tables);                    // announces `compass-synced` itself, so nothing you type meanwhile is lost
     }
     const payload = { v: 1, at: new Date().toISOString(), tables: await db.dump() };
     let blob;
@@ -57,6 +60,7 @@ export async function syncNow() {
     localStorage.setItem(LS.last, new Date().toISOString());
     setState('ok');
   } catch (e) {
+    failure = e;
     if (e.signin) setState('needs-signin'); else setState('error', e.message);
   } finally { running = false; if (again) { again = false; schedule(1500); } }
 }
@@ -80,12 +84,14 @@ export async function signOut() {
 }
 export async function enableE2E(pass, confirm) {
   if (!pass || pass.length < 12) throw new Error('Use a passphrase of at least 12 characters.');
+  if (new Set(pass).size < 6) throw new Error('That passphrase is too easy to guess. Four or more random words are a good one.');
   if (pass !== confirm) throw new Error('The two passphrases do not match.');
+  replacing = isE2E();
   const salt = crypto.getRandomValues(new Uint8Array(16)), key = await deriveKey(pass, salt, ITER), id = hex(salt) + ':' + ITER;
   memKeys.set(id, key); await idbPut(id, key);
   saveKeyInfo({ salt: hex(salt), iter: ITER }); localStorage.setItem(LS.e2e, '1');
   turningOn = true;
-  try { await syncNow(); } finally { turningOn = false; }
+  try { await syncNow(); } finally { turningOn = replacing = false; }
 }
 // On a second device: type the passphrase once to open the encrypted Drive copy.
 export async function unlock(pass) {
@@ -98,10 +104,12 @@ export async function unlock(pass) {
   await syncNow();
 }
 // Read the encrypted copy with the key we still have, upload it plain, and only then forget the key.
-export async function disableE2E() {
-  wantPlain = true;
-  try { await syncNow(); } finally { wantPlain = false; }
+// A Drive copy that is already plain is only read when you say that you did that yourself (mine).
+export async function disableE2E(mine = false) {
+  wantPlain = true; plainOk = mine;
+  try { await syncNow(); } finally { wantPlain = plainOk = false; }
   if (state === 'ok') { localStorage.removeItem(LS.e2e); localStorage.removeItem(LS.keyinfo); memKeys.clear(); await idbClear(); }
+  else if (failure?.plain) throw failure;
   else throw new Error(detail || 'Could not turn encryption off. Nothing was changed.');
 }
 

@@ -8,7 +8,9 @@ import { refresh } from '../core/router.js';
 import { arrive, phone } from './place.js';
 
 const KEY = 'compass.weather';
+const whole = (w) => !!w && [w.temp, w.code, w.hi, w.lo].every(Number.isFinite) && [w.sunrise, w.sunset].every((t) => typeof t === 'string');      // a damaged answer must not stop Compass
 let wx = readJSON(KEY, null), busy = false, errAt = 0, err = '';
+if (!whole(wx)) wx = null;
 const listeners = [];
 let lastMsg = '', msgEl = null;   // the last status line of the pane; kept here so a redraw of the page cannot wipe it
 export const onWeatherChange = (fn) => listeners.push(fn);
@@ -49,9 +51,10 @@ export async function fetchWeather(force) {
     const r = await fetch(u);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
-    wx = { at: Date.now(), key: wxKey(), temp: j.current.temperature_2m, code: j.current.weather_code,
+    const got = { at: Date.now(), key: wxKey(), temp: j.current.temperature_2m, code: j.current.weather_code,
       hi: j.daily.temperature_2m_max[0], lo: j.daily.temperature_2m_min[0], sunrise: j.daily.sunrise[0], sunset: j.daily.sunset[0] };
-    writeJSON(KEY, wx);
+    if (!whole(got)) throw new Error('unexpected answer');
+    wx = got; writeJSON(KEY, wx);
   } catch (e) { err = e.message || 'failed'; errAt = Date.now(); }
   finally { busy = false; listeners.forEach((fn) => fn()); }
 }

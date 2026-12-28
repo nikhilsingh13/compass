@@ -34,16 +34,18 @@ const MIGRATIONS = [
   `ALTER TABLE journal ADD COLUMN topics TEXT;`,
   // 7: a time for a task, so it is a block in the calendar: 'HH:MM', how many minutes, and how many minutes before to remind. Empty for ordinary tasks.
   `ALTER TABLE tasks ADD COLUMN at TEXT; ALTER TABLE tasks ADD COLUMN minutes INTEGER; ALTER TABLE tasks ADD COLUMN remind INTEGER;`,
+  // 8: the archive: kept, but out of sight. 1 = archived.
+  `ALTER TABLE tasks ADD COLUMN archived INTEGER; ALTER TABLE goals ADD COLUMN archived INTEGER; ALTER TABLE directions ADD COLUMN archived INTEGER;`,
 ];
 
 // How each table maps between app objects and rows. key = primary key column.
 const TABLES = {
-  directions: { key: 'id', cols: ['id', 'name'], fromRow: (r) => ({ id: r.id, name: r.name }), toRow: (o) => [o.id, o.name] },
-  goals: { key: 'id', cols: ['id', 'name', 'direction_id'], fromRow: (r) => ({ id: r.id, name: r.name, directionId: r.direction_id }), toRow: (o) => [o.id, o.name, o.directionId ?? null] },
+  directions: { key: 'id', cols: ['id', 'name', 'archived'], fromRow: (r) => ({ id: r.id, name: r.name, archived: r.archived === 1 }), toRow: (o) => [o.id, o.name, o.archived ? 1 : 0] },
+  goals: { key: 'id', cols: ['id', 'name', 'direction_id', 'archived'], fromRow: (r) => ({ id: r.id, name: r.name, directionId: r.direction_id, archived: r.archived === 1 }), toRow: (o) => [o.id, o.name, o.directionId ?? null, o.archived ? 1 : 0] },
   tasks: {
-    key: 'id', cols: ['id', 'title', 'notes', 'due', 'goal_id', 'done', 'completed_at', 'created', 'starred', 'repeat_rule', 'rank', 'at', 'minutes', 'remind'],
-    fromRow: (r) => ({ id: r.id, title: r.title, notes: r.notes, due: r.due, goalId: r.goal_id, done: !!r.done, completedAt: r.completed_at, created: r.created, starred: !!r.starred, repeat: r.repeat_rule, rank: r.rank, ...cleanBlock(r) }),
-    toRow: (o) => [o.id, o.title, o.notes || '', o.due ?? null, o.goalId ?? null, o.done ? 1 : 0, o.completedAt ?? null, o.created ?? null, o.starred ? 1 : 0, o.repeat ?? null, o.rank ?? null, o.at ?? null, o.minutes ?? null, o.remind ?? null],
+    key: 'id', cols: ['id', 'title', 'notes', 'due', 'goal_id', 'done', 'completed_at', 'created', 'starred', 'repeat_rule', 'rank', 'at', 'minutes', 'remind', 'archived'],
+    fromRow: (r) => ({ id: r.id, title: r.title, notes: r.notes, due: r.due, goalId: r.goal_id, done: !!r.done, completedAt: r.completed_at, created: r.created, starred: !!r.starred, repeat: r.repeat_rule, rank: r.rank, archived: r.archived === 1, ...cleanBlock(r) }),
+    toRow: (o) => [o.id, o.title, o.notes || '', o.due ?? null, o.goalId ?? null, o.done ? 1 : 0, o.completedAt ?? null, o.created ?? null, o.starred ? 1 : 0, o.repeat ?? null, o.rank ?? null, o.at ?? null, o.minutes ?? null, o.remind ?? null, o.archived ? 1 : 0],
   },
   days: { key: 'date', cols: ['date', 'sleep', 'quality', 'mood', 'note'], fromRow: (r) => ({ date: r.date, sleep: r.sleep, quality: r.quality, mood: r.mood, note: r.note }), toRow: (o) => [o.date, o.sleep ?? null, o.quality ?? null, o.mood ?? null, o.note ?? null] },
   journal: { key: 'id', cols: ['id', 'at', 'date', 'mood', 'note', 'battery', 'topics'], fromRow: (r) => ({ id: r.id, at: r.at, date: r.date, mood: r.mood, note: r.note, battery: r.battery, topics: r.topics }), toRow: (o) => [o.id, o.at, o.date, o.mood ?? null, o.note ?? null, o.battery ?? null, o.topics ?? null] },
@@ -67,16 +69,19 @@ async function open() {
   return { version: v, sqlite: sqlite3.version.libVersion };
 }
 
+// Rows as plain objects. A number too big for JavaScript comes back as a BigInt, which cannot be saved or sent: one such row must not lock you out.
+const rows = (sql) => db.selectObjects(sql).map((r) => { for (const k in r) if (typeof r[k] === 'bigint') r[k] = Number(r[k]); return r; });
 function loadAll() {
   const out = {};
   for (const [name, t] of Object.entries(TABLES)) {
-    out[name] = db.selectObjects(`SELECT * FROM ${name} WHERE deleted = 0 ORDER BY rowid`).map(t.fromRow);
+    out[name] = rows(`SELECT * FROM ${name} WHERE deleted = 0 ORDER BY rowid`).map(t.fromRow);
   }
-  out.metrics = db.selectObjects('SELECT date, metric, source, value FROM metrics');
+  out.metrics = rows('SELECT date, metric, source, value FROM metrics');
   out.meta = Object.fromEntries(db.selectArrays('SELECT key, value FROM meta'));
   return out;
 }
 
+// What you do here is always newer than what was there, also when a row came from a device whose clock runs ahead.
 // changes: { tableName: { put: [objects], del: [keys] } }. Deleting keeps a tombstone (needed later for sync).
 function commit(changes, meta) {
   const now = Date.now();
@@ -86,10 +91,10 @@ function commit(changes, meta) {
       const t = TABLES[name];
       if (!t) throw new Error('unknown table ' + name);
       const cols = [...t.cols, 'updated_at', 'deleted'];
-      const upd = t.cols.filter((x) => x !== t.key).map((x) => `${x}=excluded.${x}`).concat('updated_at=excluded.updated_at', 'deleted=0').join(',');
+      const upd = t.cols.filter((x) => x !== t.key).map((x) => `${x}=excluded.${x}`).concat(`updated_at=max(excluded.updated_at, ${name}.updated_at+1)`, 'deleted=0').join(',');
       const put = db.prepare(`INSERT INTO ${name} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')}) ON CONFLICT(${t.key}) DO UPDATE SET ${upd}`);
       try { for (const o of c.put || []) put.bind([...t.toRow(o), now, 0]).stepReset(); } finally { put.finalize(); }
-      const del = db.prepare(`UPDATE ${name} SET deleted=1, updated_at=? WHERE ${t.key}=?`);
+      const del = db.prepare(`UPDATE ${name} SET deleted=1, updated_at=max(?, updated_at+1) WHERE ${t.key}=?`);
       try { for (const k of c.del || []) del.bind([now, k]).stepReset(); } finally { del.finalize(); }
     }
     for (const [k, v] of Object.entries(meta || {})) db.exec({ sql: 'INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', bind: [k, String(v)] });
@@ -102,7 +107,7 @@ function putMetrics(rows) {
   db.exec('BEGIN');
   try {
     const put = db.prepare(`INSERT INTO metrics (date, metric, source, value, updated_at) VALUES (?,?,?,?,?)
-      ON CONFLICT(date, metric, source) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at WHERE value <> excluded.value`);
+      ON CONFLICT(date, metric, source) DO UPDATE SET value=excluded.value, updated_at=max(excluded.updated_at, metrics.updated_at+1) WHERE value <> excluded.value`);
     let changed = 0;
     try { for (const r of rows) { put.bind([r.date, r.metric, r.source, r.value, Date.now()]).stepReset(); changed += db.changes(); } } finally { put.finalize(); }
     db.exec('COMMIT');
@@ -111,8 +116,11 @@ function putMetrics(rows) {
 }
 
 // ---- sync support: every row, including tombstones, so another device can merge ----
+// Columns that came later. A device with an older version does not send them, and drops them from what it receives.
+const LATE = { tasks: ['at', 'minutes', 'remind', 'archived'], goals: ['archived'], directions: ['archived'] };
+const LATEST = 4e12;                               // the year 2096: a later date is a damaged row
 const SYNC_TABLES = ['directions', 'goals', 'tasks', 'days', 'journal', 'sessions', 'metrics'];
-function dump() { return Object.fromEntries(SYNC_TABLES.map((t) => [t, db.selectObjects(`SELECT * FROM ${t}`)])); }
+function dump() { return Object.fromEntries(SYNC_TABLES.map((t) => [t, rows(`SELECT * FROM ${t}`)])); }
 // Newer row wins (by updated_at). Column and table names come from our own schema, never from the incoming data.
 function merge(remote) {
   if (!remote || typeof remote !== 'object') throw new Error('bad sync data');
@@ -120,33 +128,34 @@ function merge(remote) {
   db.exec('BEGIN');
   try {
     for (const t of SYNC_TABLES) {
-      const rows = remote[t];
-      if (!Array.isArray(rows)) continue;
+      const theirs = remote[t];
+      if (!Array.isArray(theirs)) continue;
       const info = db.selectObjects(`PRAGMA table_info(${t})`);
       const cols = info.map((c) => c.name), pks = info.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk).map((c) => c.name);
-      const timed = t === 'tasks', sel = db.prepare(`SELECT updated_at${timed ? ', at, minutes, remind' : ''} FROM ${t} WHERE ${pks.map((k) => k + '=?').join(' AND ')}`);
+      const late = LATE[t] || [], sel = db.prepare(`SELECT ${['updated_at', ...late].join(', ')} FROM ${t} WHERE ${pks.map((k) => k + '=?').join(' AND ')}`);
       const setList = cols.filter((c) => !pks.includes(c)).map((c) => `${c}=excluded.${c}`).join(',');
       const ins = db.prepare(`INSERT INTO ${t} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')}) ON CONFLICT(${pks.join(',')}) DO UPDATE SET ${setList}`);
-      const time = timed && db.prepare('UPDATE tasks SET at=?, minutes=?, remind=? WHERE id=?');
+      const add = late.length && db.prepare(`UPDATE ${t} SET ${late.map((c) => c + '=?').join(', ')} WHERE id=?`);
       const dflt = (c) => { const d = c.dflt_value; return d === null ? null : /^'.*'$/.test(d) ? d.slice(1, -1) : Number(d); };
       try {
-        for (const r of rows) {
-          if (!r || typeof r !== 'object' || !Number.isFinite(r.updated_at)) continue;
+        for (const r of theirs) {
+          if (!r || typeof r !== 'object' || !Number.isSafeInteger(r.updated_at) || r.updated_at > LATEST) continue;
           const key = pks.map((k) => r[k]);
           if (key.some((k) => k === undefined || k === null)) continue;
           sel.bind(key);
-          const known = sel.step(), local = known ? sel.get(0) : null, mine = known && timed ? { at: sel.get(1), minutes: sel.get(2), remind: sel.get(3) } : null;
+          const known = sel.step(), local = known ? sel.get(0) : null, mine = known ? Object.fromEntries(late.map((c, i) => [c, sel.get(i + 1)])) : null;
           sel.reset();
-          const from = mine && !('at' in r) ? { ...r, ...mine } : r;       // written by a version that knows no times: it must not wipe yours
-          const vals = info.map((c) => (typeof from[c.name] === 'string' || typeof from[c.name] === 'number' ? from[c.name] : (c.notnull ? dflt(c) : null)));
+          const from = { ...mine, ...r };                   // what an older version does not know, it must not wipe
+          const vals = info.map((c) => (typeof from[c.name] === 'string' || (typeof from[c.name] === 'number' && Math.abs(from[c.name]) <= Number.MAX_SAFE_INTEGER) ? from[c.name] : (c.notnull ? dflt(c) : null)));
           if (local === null || r.updated_at > local) {
             if (info.some((c, i) => c.notnull && vals[i] === null)) { console.warn(`Sync: skipped a broken row in ${t}`); continue; }      // one bad row does not stop the rest
             ins.bind(vals).stepReset(); changed++;
-          } else if (mine && mine.at === null && r.updated_at === local && cleanBlock(r).at) {      // same age, but this device got the row before it knew about times: take only the time
-            const b = cleanBlock(r); time.bind([b.at, b.minutes, b.remind, r.id]).stepReset(); changed++;
+          } else if (mine && r.updated_at === local) {      // same age, but this device may have got the row before it knew these columns: take only what it misses
+            const more = { ...(mine.at === null && cleanBlock(r).at ? cleanBlock(r) : {}), ...(mine.archived === null && r.archived === 1 ? { archived: 1 } : {}) };
+            if (Object.keys(more).length) { add.bind([...late.map((c) => ({ ...mine, ...more })[c]), key[0]]).stepReset(); changed++; }
           }
         }
-      } finally { sel.finalize(); ins.finalize(); if (time) time.finalize(); }
+      } finally { sel.finalize(); ins.finalize(); if (add) add.finalize(); }
     }
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }

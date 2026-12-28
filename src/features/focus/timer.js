@@ -3,6 +3,7 @@
 // The timer is remembered in the browser, so a reload (or the phone closing the tab) does not lose it.
 import { $ } from '../../ui/dom.js';
 import { state } from '../../core/state.js';
+import { activeTasks } from '../../core/archive.js';
 import { recordSession, byId } from '../../core/model.js';
 import { readJSON, writeJSON } from '../../core/storage.js';
 import { todayStr, mmss } from '../../core/dates.js';
@@ -63,7 +64,7 @@ function switchMode() { pomo.mode = pomo.mode === 'focus' ? 'break' : 'focus'; p
 // The task menu: today's plan (due today or overdue), plus the task being focused on.
 function fillTasks() {
   const sel = $('pomo-task'), today = todayStr();
-  const list = state.tasks.filter((t) => !t.done && t.due && t.due <= today);
+  const list = activeTasks().filter((t) => !t.done && t.due && t.due <= today);
   const cur = byId(pomo.task);
   if (cur && !list.includes(cur)) list.unshift(cur);
   sel.replaceChildren(new Option('Any task', ''));

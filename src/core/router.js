@@ -20,9 +20,8 @@ export function refresh() {
   page.render(root);
   root.scrollTop = keepScroll;
   if (pendingFocus) {
-    const f = root.querySelector(`[data-key="${pendingFocus}"] input`);
-    if (f) f.focus();
-    pendingFocus = null;
+    const key = pendingFocus; pendingFocus = null;
+    root.querySelector(`[data-key="${CSS.escape(key)}"] input`)?.focus();
   }
 }
 

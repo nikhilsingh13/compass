@@ -78,12 +78,12 @@ async function importBackup(file) {
     }
   });
   const haveD = new Set(state.directions.map((d) => d.id)), haveG = new Set(state.goals.map((g) => g.id));
-  (data.directions || []).forEach((d) => { if (d && d.id && d.name && !haveD.has(d.id)) state.directions.push({ id: String(d.id), name: String(d.name) }); });
-  (data.goals || []).forEach((g) => { if (g && g.id && g.name && !haveG.has(g.id)) state.goals.push({ id: String(g.id), name: String(g.name), directionId: g.directionId ? String(g.directionId) : null }); });
+  (data.directions || []).forEach((d) => { if (d && d.id && d.name && !haveD.has(d.id)) state.directions.push({ id: String(d.id), name: String(d.name), archived: d.archived === true }); });
+  (data.goals || []).forEach((g) => { if (g && g.id && g.name && !haveG.has(g.id)) state.goals.push({ id: String(g.id), name: String(g.name), directionId: g.directionId ? String(g.directionId) : null, archived: g.archived === true }); });
   state.tasks.push(...fresh.map((t) => ({
     id: String(t.id), goalId: t.goalId ? String(t.goalId) : null, title: t.title, notes: String(t.notes || ''),
     due: DATE.test(t.due) ? t.due : null, done: !!t.done, completedAt: t.done && t.completedAt ? String(t.completedAt) : null,
-    starred: !!t.starred, ...cleanBlock(DATE.test(t.due) ? t : {}), repeat: cleanRule(t.repeat), rank: Number.isFinite(t.rank) ? t.rank : null, created: typeof t.created === 'string' && t.created ? t.created : new Date().toISOString(),
+    starred: !!t.starred, archived: t.archived === true, ...cleanBlock(DATE.test(t.due) ? t : {}), repeat: cleanRule(t.repeat), rank: Number.isFinite(t.rank) ? t.rank : null, created: typeof t.created === 'string' && t.created ? t.created : new Date().toISOString(),
   })));
   state.sessions.push(...newSessions(data.sessions));
   state.journal.push(...newEntries(data));

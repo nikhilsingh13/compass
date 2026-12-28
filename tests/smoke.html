@@ -148,6 +148,13 @@ await click($('.verse .icon')); if (!$('.verse .icon.on')) log.push('!! the vers
   await rename('goal', 'Read ten books'); if (title() !== 'Read ten books') log.push('!! goal not renamed: ' + title());
   await click('#view-tasks .goalhead .back'); if (title() !== 'Learning' || !/0 open/.test(box('Read ten books').textContent) || $('.ring', box('Read ten books')).getAttribute('aria-label') !== '100 % done') log.push('!! back, or the ring, is wrong');
   await rename('direction', 'Study'); if (title() !== 'Study') log.push('!! direction not renamed');
+  for (const kind of ['goal', 'direction']) {
+    const name = kind === 'goal' ? 'Read ten books' : 'Study'; if (kind === 'goal') await click(box(name));
+    await click($(`#view-tasks [title^="Archive ${kind}"]`)); if (box(name)) log.push(`!! an archived ${kind} still shows`); if (!$('.archive') || !/Archive · 1/.test($('.archive summary').textContent)) log.push(`!! the ${kind} is not in the archive`);
+    if (kind === 'direction') { await type('#view-tasks input.search', 'Read chapter'); if ($('#view-tasks li:not(.archive li)')) log.push('!! an archived task is found in the list'); await type('#view-tasks input.search', ''); }
+    await click(byText('.archive button', 'Bring back')); if (!box(name) || $('.archive summary')) log.push(`!! the ${kind} did not come back`);
+  }
+  await click(box('Study'));
   await click(box('Read ten books')); await click(icon('Delete goal')); if (title() !== 'Study' || box('Read ten books')) log.push('!! goal not deleted');
   await click(icon('Delete direction')); if (title() || box('Study')) log.push('!! direction not deleted'); snap('goals: back at the top', '#view-tasks');
   await type('#view-tasks input.search', 'loose'); if (!$('#view-tasks li') || $('#view-tasks .tile.goal')) log.push('!! searching does not show the list'); await type('#view-tasks input.search', '');
