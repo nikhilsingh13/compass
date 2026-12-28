@@ -4,6 +4,7 @@
 <script type="module">
 import { usualMinutes, todayOrder, browseOrder, taskCounts, dayFacts, splitText, finishedPerDay, cleanTopics } from '../src/core/brief.js';
 import { markdown, plain } from '../src/core/markdown.js';
+import { doubles, combined, lookAlikes } from '../src/core/doubles.js';
 const out = []; let bad = 0;
 const is = (got, want, name) => { const good = got === want; out.push((good ? 'PASS ' : 'FAIL ') + name + (good ? '' : ` (got ${got}, want ${want})`)); if (!good) bad++; };
 const today = '2026-12-22';
@@ -24,6 +25,20 @@ is(JSON.stringify(taskCounts([T('a'), T('b', { due: null }), T('c', { done: true
 is(dayFacts({}), '', 'nothing known: no facts');
 is(dayFacts({ hours: 0, score: 0 }), 'Slept 0 hours. Sleep score 0 of 100', 'zero counts as known');
 is(finishedPerDay([{ done: true, completedAt: new Date(2026, 0, 2, 0, 30).toISOString() }, { done: true, completedAt: new Date(2026, 0, 1, 23, 30).toISOString() }, { done: true, completedAt: null }, { done: false }], ['2025-12-31', '2026-01-01', '2026-01-02']).join(), '0,1,1', 'finished per day, by your own clock');
+// Tasks you have twice
+const D = (id, title, extra = {}) => T(id, { title, due: null, ...extra }), found = (...l) => doubles(l).map((g) => g.tasks.map((t) => t.id).join('') + (g.differ.length ? '!' + g.differ.join() : '')).join(' ');
+is(found(D('a', 'Water plants'), D('b', '  water  PLANTS. '), D('c', 'Water the plants')), 'ab', 'capitals, spaces and a closing dot do not count; other words do');
+is(found(D('a', 'Rent'), D('b', 'Rent', { due: today }), D('c', 'Rent', { notes: 'x' })), 'bca', 'the most complete one is kept');
+is(found(D('a', 'Rent', { due: today }), D('b', 'Rent', { due: '2027-01-22' })), 'ab!dates', 'two dates: said out loud');
+is(found(D('a', 'Call', { goalId: 'g' }), D('b', 'Call', { goalId: 'h' })), 'ab!goals', 'two goals: said out loud');
+is(found(D('a', 'X', { done: true, due: today }), D('b', 'X', { done: true, due: today }), D('c', 'X', { done: true, due: '2026-12-01' }), D('d', 'X'), D('e', 'X', { done: true })), 'ab', 'finished ones only on the same day; open and finished are never mixed');
+is(found(D('a', '!!!'), D('b', '...')), '', 'names of only signs are not all the same');
+is(JSON.stringify(combined([D('a', 'X', { notes: 'one', rank: 3 }), D('b', 'X', { notes: 'two', due: today, starred: true, rank: -1 }), D('c', 'X', { notes: 'one', goalId: 'g' })])), JSON.stringify({ due: today, goalId: 'g', repeat: null, starred: true, notes: 'one\ntwo', rank: -1 }), 'the kept one takes over what it misses');
+const like = (...names) => lookAlikes(names.map((n, i) => D(String(i), n))).map((g) => g.tasks.map((t) => t.title).join(' = ')).join(' | ');
+is(like('Buy milk', 'Get milk', 'Milk the cow'), 'Buy milk = Get milk', 'small words like buy and get do not count');
+is(like('Chapter 1 of the book', 'Chapter 2 of the book'), '', 'another number is another thing');
+is(like('Renew passport', 'Renew pasport', 'Renew licence'), 'Renew passport = Renew pasport', 'a typing mistake');
+is(like('Clean desk', 'Clean car', 'Call bank', 'Call dentist'), '', 'one word in common is not enough');
 // Markdown: the page is built from text, so nothing in it can run
 const md = (t) => markdown(t).innerHTML;
 is(md('# Day\n\nA **good** *calm* `x*y*z` ~~bad~~ day\nsecond line'), '<h3>Day</h3><p>A <strong>good</strong> <em>calm</em> <code>x*y*z</code> <s>bad</s> day\nsecond line</p>', 'headings, bold, italic, code, strike');

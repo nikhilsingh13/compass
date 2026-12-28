@@ -206,6 +206,18 @@ async function run() {
   await type('#pop form.add input', 'Added in popover'); await submit('#pop form'); await settle(200); snap('popover after add', '#pop');
   key('Escape'); await settle(); snap('popover closed with Esc', '#pop');
   await click(byText('.fc-toolbar button', 'List')); snap('calendar list view', '#view-calendar');
+  // Plan a day: something new, and several you already have
+  { const adds = () => $$('.fc-list-event.plan'); if (!adds().length) log.push('!! no + Add in the list'); await click(adds()[0].querySelector('.fc-list-event-title')); await settle(200);
+    if (!$('#plan').open) log.push('!! + Add does not open the day'); if (!$('#plan .pick')) log.push('!! nothing to choose from');
+    await type('#plan input[type=text]', 'Planned new thing'); await submit('#plan form'); await settle(200); if (!/Planned new thing/.test($('#plan').textContent)) log.push('!! a new task is not on the day');
+    const names = $$('#plan .pick span').slice(0, 2).map((s) => s.firstChild.textContent); for (const i of [0, 1]) await click($$('#plan .pick input')[i]);
+    await click(byText('#plan button', 'Add 2 to')); await settle(300); if ($('#plan').open || names.some((n) => !$('#view-calendar').textContent.includes(n))) log.push('!! chosen tasks are not on the day: ' + names); }
+  // Tasks you have twice: keep one, undo, leave
+  { const add = async (v) => { await type('#view-tasks form input', v); await submit('#view-tasks form'); await settle(150); }, count = () => $$('#view-tasks .tasks .t').filter((x) => /^twice/i.test(x.textContent)).length;
+    await go('tasks'); await click('[data-view=list]'); await type('#view-tasks select', 'open'); await add('Twice here'); await click('[data-view=list]'); await add('twice  HERE'); await type('#view-tasks .search', 'twice'); if (count() !== 2) log.push('!! the doubles were not added: ' + count());
+    await click('.tidy'); const card = () => $$('.dbl').find((x) => /Twice here/i.test(x.textContent)); await click([...card().querySelectorAll('button')].find((b) => b.textContent === 'Keep one')); await settle(200); if (card()) log.push('!! the double is still there');
+    await click(byText('#tidy button', 'Undo')); await settle(200); if (!card()) log.push('!! undo does not put it back');
+    await click([...card().querySelectorAll('button')].find((b) => b.textContent === 'Leave them')); await settle(150); if (card()) log.push('!! leave them does not hide it'); await click('#tidy .qclose'); await type('#view-tasks .search', ''); await click('[data-view=goals]'); }
 
   // Theme and keyboard
   for (const k of ['light', 'dark', 'auto']) { await click('#btn-theme'); await click(`[data-look=${k}]`); if (k !== 'auto' && D.documentElement.dataset.theme !== k) log.push('!! theme is not ' + k); }

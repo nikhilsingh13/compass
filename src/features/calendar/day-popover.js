@@ -3,6 +3,8 @@ import { $, el, button } from '../../ui/dom.js';
 import { buildTree } from '../../ui/lists.js';
 import { openEdit } from '../../ui/edit-dialog.js';
 import { addTask, tasksOn } from '../../core/model.js';
+import { todayStr } from '../../core/dates.js';
+import { openPlan } from './plan-day.js';
 
 const pop = $('pop');
 let popState = null, hideTimer = null;       // popState: { date, pinned } while open
@@ -43,6 +45,7 @@ export function showPop(anchor, date, pinned) {
   form.onsubmit = (e) => { e.preventDefault(); addTask(inp.value, date); };
   if (!tasksOn(date).length) tree.append(el('p', 'empty', 'Nothing planned.'));
   pop.replaceChildren(title, tree, form);
+  if (date >= todayStr()) pop.append(button('Choose from your tasks', () => { hidePop(); openPlan(date); }, 'quiet'));
   setTimeout(() => inp.focus(), 0);
   pop.hidden = false;
   const r = anchor.getBoundingClientRect();

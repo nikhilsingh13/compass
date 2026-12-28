@@ -7,6 +7,7 @@ import { addTask, moveTask } from '../core/model.js';
 import { todayStr, ymd, lastDays } from '../core/dates.js';
 import { taskCounts, finishedPerDay } from '../core/brief.js';
 import { spark } from '../features/conditions.js';
+import { openTidy, doublesLeft } from '../features/tidy.js';
 import { drawGoals, atTop } from './directions.js';
 
 export const wide = true;
@@ -53,6 +54,7 @@ export function render(root) {
   select.onchange = () => { filter = select.value; draw(); };
   search.oninput = () => { query = search.value; draw(); };
   controls.append(pick, search, select);
-  root.append(el('h2', 'page-title', 'Tasks'), numbers(today), controls, body);
+  const twice = doublesLeft().length;
+  root.append(el('h2', 'page-title', 'Tasks'), numbers(today), controls, body, button(twice ? `Find repeats · ${twice}` : 'Find repeats', openTidy, 'quiet tidy'));
   draw();
 }

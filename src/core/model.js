@@ -3,6 +3,7 @@
 import { state, commit, persist } from './state.js';
 import { todayStr, ymd } from './dates.js';
 import { cleanRule, nextAfter } from './repeat.js';
+import { combined, nameKey } from './doubles.js';
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const byId = (id) => state.tasks.find((t) => t.id === id);
@@ -51,6 +52,39 @@ export function addPlan(items) {
     if (dates[when]) { t.due = dates[when]; t.rank = start + i; }
   });
   commit();
+}
+// Puts tasks on a day, in the order given, before what is already there. A new title that you already have open and without a later date is moved, not doubled.
+export function planDay(ids, date, title) {
+  const list = ids.map(byId).filter(Boolean);
+  if (title) {
+    let t = state.tasks.find((x) => !x.done && !x.repeat && (!x.due || x.due <= todayStr()) && nameKey(x.title) === nameKey(title));
+    if (!t) { t = { id: newId(), title, notes: '', due: null, goalId: null, done: false, starred: false, repeat: null, created: new Date().toISOString() }; state.tasks.push(t); }
+    list.push(t);
+  }
+  const start = topRank() - list.length;
+  list.forEach((t, i) => { t.due = date; t.rank = start + i; });
+  commit();
+}
+// Each list of ids becomes one task: the first stays and takes over what it misses, also the focus time. Returns a function that puts everything back.
+export function mergeTasks(lists) {
+  const before = [], gone = [], moved = new Map();
+  lists.forEach((ids) => {
+    const [keep, ...rest] = [...new Set(ids)].map(byId).filter(Boolean);
+    if (!keep || !rest.length) return;
+    const old = new Set(rest.map((t) => t.id));
+    before.push({ ...keep }); gone.push(...rest);
+    Object.assign(keep, combined([keep, ...rest]));
+    state.sessions.forEach((s) => { if (old.has(s.task)) { moved.set(s.at, s.task); s.task = keep.id; } });
+  });
+  const ids = new Set(gone.map((t) => t.id));
+  state.tasks = state.tasks.filter((t) => !ids.has(t.id));
+  commit();
+  return () => {
+    before.forEach((b) => { const t = byId(b.id); if (t) Object.assign(t, { rank: null }, b); else state.tasks.push(b); });
+    gone.forEach((t) => { if (!byId(t.id)) state.tasks.push(t); });
+    state.sessions.forEach((s) => { if (moved.has(s.at)) s.task = moved.get(s.at); });
+    commit();
+  };
 }
 export function toggleStar(t) { t.starred = !t.starred; commit(); }
 export function moveTask(t, due) { t.due = due; commit(); }

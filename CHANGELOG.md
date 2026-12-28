@@ -3,6 +3,11 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.5.5
+- Calendar: "+ Add" on every day from today on. Type something new, or tick several of your tasks and put them on that day.
+- Tasks: "Find repeats" shows what you have more than once. Keep one or leave them; it can be undone while the window is open.
+- Calendar: finished tasks come last, and the buttons fit on one row on a phone.
+
 ## 0.5.4
 - Today on a phone: Focus and Your day are one row each, closed until you press them, and everything sits closer together.
 

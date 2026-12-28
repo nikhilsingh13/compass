@@ -74,7 +74,7 @@ button.date:hover { background: none; text-decoration: underline; text-underline
   --fc-button-text-color: var(--text); --fc-button-hover-bg-color: var(--line);
   --fc-button-hover-border-color: var(--accent); --fc-button-active-bg-color: var(--accent);
   --fc-button-active-border-color: var(--accent); --fc-event-bg-color: var(--accent);
-  --fc-event-border-color: var(--accent); --fc-list-event-hover-bg-color: var(--panel);
+  --fc-event-border-color: var(--accent); --fc-event-text-color: var(--on-accent); --fc-list-event-hover-bg-color: var(--panel);
 }
 .fc .fc-toolbar-title { font-size: 18px; }
 .fc-event.done { background: var(--done); border-color: var(--done); text-decoration: line-through; opacity: .7; }
@@ -270,6 +270,13 @@ button.quiet { border: 0; background: none; color: var(--muted); padding-left: 0
   .icon { min-width: 40px; min-height: 40px; }
   .mind .tasks li { flex-wrap: wrap; } .mind .tasks li input { flex: 1 0 100%; } .mind .tasks li select { flex: 1; }
 }
+/* Planning a day, and tasks you have twice */
+.calm:is(#plan, #tidy)[open] { display: flex; flex-direction: column; max-height: min(86dvh, 760px); } #plan form { margin: 8px 0 0; } #plan input[type=text] { margin: 0; width: 100%; font: inherit; font-size: 16px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); }
+.picks, .dbls { flex: 1; min-height: 0; overflow-y: auto; margin-top: 8px; } .calm .check.pick { min-height: 48px; margin: 0; padding: 5px 0; gap: 12px; font-size: 15px; color: var(--text); border-bottom: 1px solid var(--line); } .pick span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .pick small { display: block; color: var(--muted); font-size: 12px; } .pick input { flex: none; width: 20px; height: 20px; }
+.dbl { padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; } .dbl b { font-weight: 500; } .dbl small { color: var(--muted); } .dbl p { margin: 4px 0; } .dbl .actions { margin-top: 8px; gap: 12px; } .dbls .actions { display: flex; flex-wrap: wrap; } .dbls > .actions { gap: 8px; margin: 10px 0 12px; } .dbls h3 { margin: 18px 0 8px; }
+.alike { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; } .alike span { flex: 1; min-width: 0; } .alike button { flex: none; } .undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; padding: 6px 12px; background: var(--pop); border: 1px solid var(--line); border-radius: 12px; }
+.tidy { margin-top: 14px; } .fc .plan { cursor: pointer; } .fc .plan :is(.fc-list-event-title, .fc-event-title) { color: var(--muted); } .fc .plan :is(.fc-list-event-time, .fc-list-event-dot) { visibility: hidden; } .fc-daygrid-event.plan { background: none; border-color: transparent; }
+@media (max-width: 800px) { .fc .fc-toolbar.fc-header-toolbar { gap: 6px; margin-bottom: 10px; } .fc .fc-toolbar-title { font-size: 15px; font-weight: 500; white-space: nowrap; } .fc .fc-toolbar-chunk { display: flex; align-items: center; } .fc .fc-toolbar .fc-button { padding: 0 8px; min-height: 40px; font-size: 13px; } .fc .fc-toolbar-chunk .fc-today-button { margin-left: 4px; } }
 /* Tick boxes with words, large enough for a thumb; the words can be pressed too */
 @media (max-width: 800px) { label.check { min-height: 44px; } label.check input[type="checkbox"] { flex: none; width: 24px; height: 24px; margin: 0 6px 0 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
