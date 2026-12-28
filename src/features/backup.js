@@ -1,4 +1,5 @@
 // Export (download a JSON backup) and Import (add what is missing from a backup).
+import { cleanBlock } from '../core/blocks.js';
 import { input } from '../ui/dom.js';
 import { state, commit } from '../core/state.js';
 import { fromDays } from '../db/db.js';
@@ -69,7 +70,7 @@ async function importBackup(file) {
   if (!Array.isArray(data.tasks)) throw new Error('not a Compass backup');
   const have = new Set(state.tasks.map((t) => t.id));
   const fresh = data.tasks.filter((t) => t && t.id && typeof t.title === 'string' && !have.has(t.id));
-  if (!confirm(`Add ${fresh.length} new task(s) from this backup? Existing tasks stay.`)) return;
+  if (!confirm(`Add ${fresh.length} new task(s) and ${newEntries(data).length} journal entries from this backup? What you have stays.`)) return;
   const withSettings = (data.settings || data.focus) && confirm('Also replace the settings on this device with the ones in the backup (Today page, weather place, focus lengths)?');
   Object.entries(data.days || {}).forEach(([date, v]) => {
     if (DATE.test(date) && !state.days[date] && v && typeof v === 'object') {
@@ -82,7 +83,7 @@ async function importBackup(file) {
   state.tasks.push(...fresh.map((t) => ({
     id: String(t.id), goalId: t.goalId ? String(t.goalId) : null, title: t.title, notes: String(t.notes || ''),
     due: DATE.test(t.due) ? t.due : null, done: !!t.done, completedAt: t.done && t.completedAt ? String(t.completedAt) : null,
-    starred: !!t.starred, repeat: cleanRule(t.repeat), rank: Number.isFinite(t.rank) ? t.rank : null, created: typeof t.created === 'string' && t.created ? t.created : new Date().toISOString(),
+    starred: !!t.starred, ...cleanBlock(DATE.test(t.due) ? t : {}), repeat: cleanRule(t.repeat), rank: Number.isFinite(t.rank) ? t.rank : null, created: typeof t.created === 'string' && t.created ? t.created : new Date().toISOString(),
   })));
   state.sessions.push(...newSessions(data.sessions));
   state.journal.push(...newEntries(data));

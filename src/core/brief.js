@@ -1,5 +1,6 @@
 // What the Today page needs to decide: today's tasks in your order, facts about your day, and how long a task usually takes.
 // There are no ready-made sentences here: the local model writes the advice (connectors/helper.js), and without it none is shown.
+import { isRunning } from './blocks.js';
 import { starFirst } from '../ui/lists.js';
 import { ymd } from './dates.js';
 
@@ -12,16 +13,16 @@ export function usualMinutes(taskId, sessions) {
 }
 
 // Open tasks due today or earlier. Your own order first (rank), then stars, then the oldest date.
-export function todayOrder(tasks, today) {
-  const rank = (t) => t.rank ?? Infinity;
+export function todayOrder(tasks, today, now = null) {
+  const rank = (t) => (now != null && isRunning(t, today, now) ? -Infinity : t.rank ?? Infinity);
   return tasks.filter((t) => !t.done && t.due && t.due <= today)
     .sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)) || starFirst(a, b) || a.due.localeCompare(b.due));
 }
 
 // The way the arrows on Today walk through every open task: today's first, then planned days, then tasks without a date.
-export function browseOrder(tasks, today) {
+export function browseOrder(tasks, today, now = null) {
   const later = tasks.filter((t) => !t.done && t.due && t.due > today).sort((a, b) => a.due.localeCompare(b.due) || starFirst(a, b));
-  return [...todayOrder(tasks, today), ...later, ...tasks.filter((t) => !t.done && !t.due).sort(starFirst)];
+  return [...todayOrder(tasks, today, now), ...later, ...tasks.filter((t) => !t.done && !t.due).sort(starFirst)];
 }
 
 // Glasses of 250 ml for today: 1 ml for every kcal you burn on a usual day, minus the fifth that comes with food. A rule of thumb, never under 6 or over 12.

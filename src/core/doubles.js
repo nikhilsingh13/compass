@@ -3,7 +3,7 @@
 export const nameKey = (title) => { const s = String(title).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim(); return s.replace(/[.!…]+$/, '').trim() || s; };
 
 const different = (list, field) => new Set(list.map((t) => t[field]).filter(Boolean)).size > 1;
-const worth = (t) => (t.repeat ? 16 : 0) + (t.due ? 8 : 0) + (t.goalId ? 4 : 0) + (t.notes ? 2 : 0) + (t.starred ? 1 : 0);
+const worth = (t) => (t.repeat ? 16 : 0) + (t.due ? 8 : 0) + (t.at ? 8 : 0) + (t.goalId ? 4 : 0) + (t.notes ? 2 : 0) + (t.starred ? 1 : 0);
 const best = (list) => list.slice().sort((a, b) => worth(b) - worth(a) || String(a.created || '').localeCompare(String(b.created || '')));
 
 // [{ key, tasks (the one to keep first), differ: ['dates', 'goals', 'repeats'] }]. With something in differ, both may be meant.
@@ -23,6 +23,8 @@ export function doubles(tasks) {
 export function combined([keep, ...rest]) {
   const all = [keep, ...rest], first = (field) => all.map((t) => t[field]).find(Boolean) || null, ranks = all.map((t) => t.rank).filter((r) => r != null);
   const out = { due: first('due'), goalId: first('goalId'), repeat: first('repeat'), starred: all.some((t) => t.starred), notes: [...new Set(all.map((t) => String(t.notes || '').trim()).filter(Boolean))].join('\n') };
+  const block = all.find((t) => t.at && t.due === out.due) || (keep.due ? null : all.find((t) => t.at));      // a time only means something on its own day
+  if (block) Object.assign(out, { due: block.due, at: block.at, minutes: block.minutes, remind: block.remind });
   if (ranks.length) out.rank = Math.min(...ranks);
   return out;
 }

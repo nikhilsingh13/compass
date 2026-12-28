@@ -4,6 +4,7 @@ import { openEdit } from './edit-dialog.js';
 import { markDone, toggleStar, moveTask, goalById, directionById } from '../core/model.js';
 import { todayStr, shortDate } from '../core/dates.js';
 import { describe } from '../core/repeat.js';
+import { blockText } from '../core/blocks.js';
 
 // Sorting: starred tasks first. Sorting is stable, so the existing order is kept inside each group.
 export const starFirst = (a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0);
@@ -42,6 +43,7 @@ export function row(t, showDate) {
   const title = el('span', 't', t.title);
   title.onclick = () => openEdit(t.id);
   li.append(cb, title);
+  if (t.at) { const at = el('span', 'at', t.at); at.title = blockText(t); li.append(at); }
   if (t.repeat) { const r = el('span', 'rep', '↻'); r.title = describe(t.repeat); li.append(r); }
   li.append(starButton(t));
   if (showDate && t.due) li.append(dateButton(t, (t.due < today && !t.done ? 'overdue ' : '') + shortDate(t.due), 'd'));

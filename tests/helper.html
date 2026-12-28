@@ -59,7 +59,7 @@ async function settings(name) { await go('settings'); [...D.querySelectorAll('.s
     ok(titles() === 'Order gifts|Renew passports|See a film', 'move up', titles());
     [...D.querySelectorAll('.mind button')].find((b) => b.textContent === 'Add these').click(); await wait(300);
     await go('today');
-    ok(/Order gifts/.test(text('#one .title')) && /^ThenRenew passports/.test(text('.rest')) && !/See a film/.test(text('.rest')), 'added in your order, on top; "later" is not on today', text('.rest'));
+    ok(/Order gifts/.test(text('#one .title')) && /^Then3Renew passports/.test(text('.rest')) && !/See a film/.test(text('.rest')), 'added in your order, on top; "later" is not on today', text('.rest'));
     await go('tasks'); D.querySelector('[data-view=list]').click(); ok(/See a film/.test(text('#view-tasks')), '"later" is in Tasks'); D.querySelector('[data-view=goals]').click();
     await go('daily'); ok(/Friday\?/.test(text('#view-daily')) && !D.querySelector('#view-daily img') && !window.hacked, 'mail is shown as plain text');
     await go('daily'); ok(/Body metrics2 weeks3 monthsYearHours slept4.5 h/.test(text('#view-daily')) && (text('#view-daily').match(/Garmin/g) || []).length === 1 && /41 \/100/.test(text('#view-daily')), 'daily data shows Garmin', text('#view-daily'));

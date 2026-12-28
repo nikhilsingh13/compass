@@ -5,6 +5,7 @@ import { openEdit } from '../../ui/edit-dialog.js';
 import { addTask, tasksOn } from '../../core/model.js';
 import { todayStr } from '../../core/dates.js';
 import { openPlan } from './plan-day.js';
+import { appointmentsOn } from './appointments.js';
 
 const pop = $('pop');
 let popState = null, hideTimer = null;       // popState: { date, pinned } while open
@@ -44,7 +45,7 @@ export function showPop(anchor, date, pinned) {
   form.append(inp);
   form.onsubmit = (e) => { e.preventDefault(); addTask(inp.value, date); };
   if (!tasksOn(date).length) tree.append(el('p', 'empty', 'Nothing planned.'));
-  pop.replaceChildren(title, tree, form);
+  pop.replaceChildren(title, ...appointmentsOn(date).map((a) => el('p', 'outside', a)), tree, form);
   if (date >= todayStr()) pop.append(button('Choose from your tasks', () => { hidePop(); openPlan(date); }, 'quiet'));
   setTimeout(() => inp.focus(), 0);
   pop.hidden = false;

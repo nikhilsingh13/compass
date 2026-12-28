@@ -5,6 +5,7 @@
 import { waterGoal, usualMinutes, todayOrder, browseOrder, taskCounts, dayFacts, splitText, finishedPerDay, cleanTopics } from '../src/core/brief.js';
 import { markdown, plain } from '../src/core/markdown.js';
 import { newReadings, phoneReadings } from '../src/core/readings.js';
+import { cleanBlock, blockText, isRunning } from '../src/core/blocks.js';
 import { doubles, combined, lookAlikes } from '../src/core/doubles.js';
 const out = []; let bad = 0;
 const is = (got, want, name) => { const good = got === want; out.push((good ? 'PASS ' : 'FAIL ') + name + (good ? '' : ` (got ${got}, want ${want})`)); if (!good) bad++; };
@@ -29,6 +30,11 @@ is(finishedPerDay([{ done: true, completedAt: new Date(2026, 0, 2, 0, 30).toISOS
 is([waterGoal([]), waterGoal([2500, 2500]), waterGoal([2500, 300]), waterGoal([1200]), waterGoal([9000])].join(), '8,8,8,6,12', 'water: from what you burn, days without the watch left out, never too little or too much');
 // Device numbers: the phone leads, the laptop fills in the rest
 const R = (date, metric, value, source = 'garmin') => ({ date, metric, source, value }), names = (l) => l.map((r) => `${r.date.slice(8)} ${r.metric} ${r.value}`).join(', ');
+is(JSON.stringify([cleanBlock({ at: '14:00' }), cleanBlock({ at: '25:00', minutes: 30 }), cleanBlock({ at: '<b>', remind: 10 }), cleanBlock({ at: '09:05:00', minutes: 1e9, remind: 10 })].map(Object.values)), '[["14:00",30,null],[null,null,null],[null,null,null],["09:05",30,10]]', 'a time is a real time, or none');
+is(blockText({ at: '23:45', minutes: 30 }), '23:45 to 00:15', 'a block may pass midnight');
+{ const B = (id, o) => ({ id, title: id, due: '2026-12-28', done: false, ...o }), l = [B('a', { rank: -5 }), B('b', { at: '14:00', minutes: 30 })];
+  is([839, 840, 869, 870].map((n) => isRunning(l[1], '2026-12-28', n)).join(), 'false,true,true,false', 'you are in a block from its start until its end');
+  is(todayOrder(l, '2026-12-28', 845).map((t) => t.id).join(), 'b,a', 'the running block comes first'); is(todayOrder(l, '2026-12-28', 900).map((t) => t.id).join(), 'a,b', 'then your own order again'); }
 const kept = [R('2026-12-21', 'distance', 6.8), R('2026-12-22', 'steps', 900)], byPhone = phoneReadings([R('2026-12-21', 'distance', 7.2), R('2026-12-22', 'steps', 900), R('2026-12-22', 'meditation', 5, 'phone')], kept, today);
 is(names(byPhone), '21 distance 7.2, 22 meditation 5, 22 phone.garmin 1', 'the phone writes what differs, also when it is lower, and marks the day');
 const mark = R('2026-12-22', 'phone.garmin', 1, 'phone');

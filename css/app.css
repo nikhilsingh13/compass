@@ -232,16 +232,16 @@ button.flat:hover { color: var(--text); }
 #view-today > * { max-width: none; }
 .when { margin: 0; color: var(--muted); }
 .one p { margin: 0; }
-.one .title { font-size: 26px; line-height: 1.3; max-width: 20em; overflow-wrap: anywhere; text-wrap: balance; }
+.one .title { font-size: 22px; line-height: 1.3; max-width: 20em; overflow-wrap: anywhere; text-wrap: balance; }
 .one button.title { display: block; width: fit-content; min-height: 0; padding: 0; border: 0; background: none; color: inherit; font-family: inherit; font-weight: inherit; text-align: left; cursor: pointer; }
 .one .where { margin-left: 10px; opacity: 0; transform: translateX(-6px); transition: opacity .35s ease, transform .35s ease; }
 .one:has(.title:hover, .title:focus-visible, .k:hover, .k :focus-visible) .where { opacity: 1; transform: none; }
 @media (hover: none) { .one .where { opacity: 1; transform: none; } }      /* a phone cannot point at things */
 @media (prefers-reduced-motion: reduce) { .one .where { transition: none; transform: none; } }
-.one .say { max-width: 32em; min-height: 3.1em; margin: 8px 0 20px; color: var(--muted); font-size: 16px; } .one .say p + p { margin-top: 6px; }
+.one .say { max-width: 32em; margin: 6px 0 14px; color: var(--muted); font-size: 15px; } .one .say p + p { margin-top: 6px; }
 .one .say button { min-height: 32px; padding: 2px 10px; margin-left: 4px; }
 .one .actions { gap: 10px; align-items: center; } .one .title + .actions { margin-top: 20px; }
-.one .actions > button { min-height: 42px; padding: 0 18px; }
+.one .actions > button { min-height: 36px; padding: 0 14px; font-size: 14px; }
 .arrows { display: flex; margin-left: 4px; } .arrows .icon { width: 42px; height: 42px; padding: 0; border: 0; background: none; display: grid; place-items: center; } .arrows .icon:hover { color: var(--text); }
 .page .low { max-width: 560px; }
 .low .rest:empty { display: block; }
@@ -269,7 +269,7 @@ button.quiet { border: 0; background: none; color: var(--muted); padding-left: 0
   .bar-side.shut .full > :not(.bhead) { display: none !important; }
   .bar-side.shut .strip { display: flex; flex-direction: row; gap: 16px; position: absolute; top: 0; left: 130px; right: 88px; height: 47px; overflow: hidden; pointer-events: none; }
   .bar-side.shut .strip button { display: flex; align-items: center; gap: 5px; width: auto; min-height: 47px; flex: none; } .strip button svg.i { width: 17px; height: 17px; } .strip small { font-size: 14px; font-variant-numeric: tabular-nums; } #bar-left .strip svg, #day-strip > [data-bar] { display: none !important; }
-  .one .title { font-size: 23px; } .one .actions > button { padding: 0 14px; } .arrows { margin-left: auto; }
+  .one .title { font-size: 20px; } .arrows { margin-left: auto; }
   .icon { min-width: 40px; min-height: 40px; }
   .mind .tasks li { flex-wrap: wrap; } .mind .tasks li input { flex: 1 0 100%; } .mind .tasks li select { flex: 1; }
 }
@@ -379,3 +379,21 @@ details.card summary { cursor: pointer; font-weight: 500; margin-bottom: 8px; }
 /* Notes of a task: readable Markdown, with boxes to tick */
 .notes { margin: 10px 0; } .notes .pair { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .notes .pair label { margin: 0; } .notes .pair button + button { margin-left: 8px; } .notes .pair button { min-height: 36px; padding: 4px 10px; font-size: 13px; }
 #e-read { border: 1px solid var(--line); border-radius: 10px; padding: 4px 14px; max-height: 40vh; overflow-y: auto; cursor: text; } #e-read .md { font-size: 15px; line-height: 1.5; } #e-read li.check { display: block; font-size: inherit; color: inherit; padding: 5px 0 5px 28px; margin-left: -24px; cursor: pointer; } #e-read li.check > input { width: 19px; height: 19px; margin: 1px 9px 0 -28px; vertical-align: -4px; } #e-read li.check:has(> input:checked) { color: var(--muted); }
+/* A task with a time */
+.when2 { display: flex; gap: 12px; } .when2 label { flex: 1; min-width: 0; } .tasks .at { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.calm #q-at { width: auto; margin: 0; font: inherit; font-size: 15px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.fc .fc-timegrid-event { border-radius: 8px; padding: 1px 4px; } .fc .fc-timegrid-slot-label, .fc .fc-timegrid-axis { color: var(--muted); font-size: 12px; }
+/* Appointments from other calendars: only an outline, because you cannot move them here */
+.fc .fc-event.outside:not(.fc-list-event) { background: var(--panel); border: 1px dashed var(--muted); } .fc .fc-event.outside .fc-event-main, .fc .fc-daygrid-event.outside { color: var(--text); } .fc .outside .fc-list-event-dot { box-sizing: border-box; width: 10px; height: 10px; border: 1.5px solid var(--muted) !important; } .fc .outside { cursor: default; } #pop p.outside { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+/* The calendar has the page to itself, on the website and on the phone. Held sideways, a phone has little height: everything a bit lower */
+body[data-page="calendar"] .bar-side { display: none; }
+@media (max-height: 500px) and (min-width: 801px) { .top { padding-block: 2px; } .cal { padding: 4px 16px 8px; } #calendar { min-height: 0; } .fc .fc-toolbar.fc-header-toolbar { margin-bottom: 6px; } .fc .fc-toolbar-title { font-size: 16px; font-weight: 500; } .fc .fc-toolbar .fc-button { min-height: 36px; padding: 0 12px; } #btn-full { display: none !important; } }
+/* Four views do not fit beside the date on a phone held upright: they get their own row */
+@media (max-width: 800px) { .fc .fc-toolbar.fc-header-toolbar { flex-wrap: wrap; } .fc .fc-toolbar-chunk:nth-child(2) { flex: 1; justify-content: flex-end; padding-right: 4px; } .fc .fc-toolbar-chunk:nth-child(3), .fc .fc-toolbar-chunk:nth-child(3) .fc-button-group { width: 100%; } .fc .fc-toolbar-chunk:nth-child(3) .fc-button { flex: 1; } }
+
+/* The verse of the day, and folding away the rest of today */
+.verse { max-width: 40em; } .verse p { margin: 0; } .verse .sa { font: 400 19px/1.75 'Noto Serif Devanagari', 'Noto Sans Devanagari', serif; white-space: pre-line; } .verse .means { margin-top: 10px; line-height: 1.6; color: var(--muted); }
+.verse .means:lang(hi) { font-family: 'Noto Sans Devanagari', sans-serif; }
+.verse .k { display: flex; align-items: center; gap: 14px; margin-top: 6px; } .verse .k button { min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font-size: inherit; } .verse .k .icon { min-width: 40px; display: grid; place-items: center; } .verse .k button:hover, .verse .icon.on { color: var(--text); } .verse .icon.on svg path { fill: currentColor; } .verse .icon:disabled { opacity: 1; }
+.rest summary { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 40px; cursor: pointer; list-style: none; } .rest summary::-webkit-details-marker { display: none; } .page .rest summary h3 { margin: 0; } .rest summary svg { width: 15px; height: 15px; transform: rotate(180deg); transition: transform .2s; } .rest details[open] summary svg { transform: rotate(-90deg); }
+@media (max-width: 800px) { .verse .sa { font-size: 17px; } }

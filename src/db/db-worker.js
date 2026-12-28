@@ -1,6 +1,7 @@
 // Compass database worker: SQLite (WASM) stored in the browser's private file system (OPFS).
 // Runs off the main thread so the page never freezes. Talks to db.js by messages.
 import sqlite3InitModule from '../../vendor/sqlite/index.mjs';
+import { cleanBlock } from '../core/blocks.js';
 
 const FILE = '/compass.sqlite3';
 let db, pool;
@@ -31,6 +32,8 @@ const MIGRATIONS = [
      FROM days WHERE deleted = 0 AND (mood IS NOT NULL OR note IS NOT NULL);`,
   // 6: topics of a journal entry, with commas. NULL = not sorted yet; '' = you said it has none.
   `ALTER TABLE journal ADD COLUMN topics TEXT;`,
+  // 7: a time for a task, so it is a block in the calendar: 'HH:MM', how many minutes, and how many minutes before to remind. Empty for ordinary tasks.
+  `ALTER TABLE tasks ADD COLUMN at TEXT; ALTER TABLE tasks ADD COLUMN minutes INTEGER; ALTER TABLE tasks ADD COLUMN remind INTEGER;`,
 ];
 
 // How each table maps between app objects and rows. key = primary key column.
@@ -38,9 +41,9 @@ const TABLES = {
   directions: { key: 'id', cols: ['id', 'name'], fromRow: (r) => ({ id: r.id, name: r.name }), toRow: (o) => [o.id, o.name] },
   goals: { key: 'id', cols: ['id', 'name', 'direction_id'], fromRow: (r) => ({ id: r.id, name: r.name, directionId: r.direction_id }), toRow: (o) => [o.id, o.name, o.directionId ?? null] },
   tasks: {
-    key: 'id', cols: ['id', 'title', 'notes', 'due', 'goal_id', 'done', 'completed_at', 'created', 'starred', 'repeat_rule', 'rank'],
-    fromRow: (r) => ({ id: r.id, title: r.title, notes: r.notes, due: r.due, goalId: r.goal_id, done: !!r.done, completedAt: r.completed_at, created: r.created, starred: !!r.starred, repeat: r.repeat_rule, rank: r.rank }),
-    toRow: (o) => [o.id, o.title, o.notes || '', o.due ?? null, o.goalId ?? null, o.done ? 1 : 0, o.completedAt ?? null, o.created ?? null, o.starred ? 1 : 0, o.repeat ?? null, o.rank ?? null],
+    key: 'id', cols: ['id', 'title', 'notes', 'due', 'goal_id', 'done', 'completed_at', 'created', 'starred', 'repeat_rule', 'rank', 'at', 'minutes', 'remind'],
+    fromRow: (r) => ({ id: r.id, title: r.title, notes: r.notes, due: r.due, goalId: r.goal_id, done: !!r.done, completedAt: r.completed_at, created: r.created, starred: !!r.starred, repeat: r.repeat_rule, rank: r.rank, ...cleanBlock(r) }),
+    toRow: (o) => [o.id, o.title, o.notes || '', o.due ?? null, o.goalId ?? null, o.done ? 1 : 0, o.completedAt ?? null, o.created ?? null, o.starred ? 1 : 0, o.repeat ?? null, o.rank ?? null, o.at ?? null, o.minutes ?? null, o.remind ?? null],
   },
   days: { key: 'date', cols: ['date', 'sleep', 'quality', 'mood', 'note'], fromRow: (r) => ({ date: r.date, sleep: r.sleep, quality: r.quality, mood: r.mood, note: r.note }), toRow: (o) => [o.date, o.sleep ?? null, o.quality ?? null, o.mood ?? null, o.note ?? null] },
   journal: { key: 'id', cols: ['id', 'at', 'date', 'mood', 'note', 'battery', 'topics'], fromRow: (r) => ({ id: r.id, at: r.at, date: r.date, mood: r.mood, note: r.note, battery: r.battery, topics: r.topics }), toRow: (o) => [o.id, o.at, o.date, o.mood ?? null, o.note ?? null, o.battery ?? null, o.topics ?? null] },
@@ -121,22 +124,29 @@ function merge(remote) {
       if (!Array.isArray(rows)) continue;
       const info = db.selectObjects(`PRAGMA table_info(${t})`);
       const cols = info.map((c) => c.name), pks = info.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk).map((c) => c.name);
-      const sel = db.prepare(`SELECT updated_at FROM ${t} WHERE ${pks.map((k) => k + '=?').join(' AND ')}`);
+      const timed = t === 'tasks', sel = db.prepare(`SELECT updated_at${timed ? ', at, minutes, remind' : ''} FROM ${t} WHERE ${pks.map((k) => k + '=?').join(' AND ')}`);
       const setList = cols.filter((c) => !pks.includes(c)).map((c) => `${c}=excluded.${c}`).join(',');
       const ins = db.prepare(`INSERT INTO ${t} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')}) ON CONFLICT(${pks.join(',')}) DO UPDATE SET ${setList}`);
+      const time = timed && db.prepare('UPDATE tasks SET at=?, minutes=?, remind=? WHERE id=?');
       const dflt = (c) => { const d = c.dflt_value; return d === null ? null : /^'.*'$/.test(d) ? d.slice(1, -1) : Number(d); };
       try {
         for (const r of rows) {
           if (!r || typeof r !== 'object' || !Number.isFinite(r.updated_at)) continue;
-          const vals = info.map((c) => (typeof r[c.name] === 'string' || typeof r[c.name] === 'number' ? r[c.name] : (c.notnull ? dflt(c) : null)));
           const key = pks.map((k) => r[k]);
           if (key.some((k) => k === undefined || k === null)) continue;
           sel.bind(key);
-          const local = sel.step() ? sel.get(0) : null;
+          const known = sel.step(), local = known ? sel.get(0) : null, mine = known && timed ? { at: sel.get(1), minutes: sel.get(2), remind: sel.get(3) } : null;
           sel.reset();
-          if (local === null || r.updated_at > local) { ins.bind(vals).stepReset(); changed++; }
+          const from = mine && !('at' in r) ? { ...r, ...mine } : r;       // written by a version that knows no times: it must not wipe yours
+          const vals = info.map((c) => (typeof from[c.name] === 'string' || typeof from[c.name] === 'number' ? from[c.name] : (c.notnull ? dflt(c) : null)));
+          if (local === null || r.updated_at > local) {
+            if (info.some((c, i) => c.notnull && vals[i] === null)) { console.warn(`Sync: skipped a broken row in ${t}`); continue; }      // one bad row does not stop the rest
+            ins.bind(vals).stepReset(); changed++;
+          } else if (mine && mine.at === null && r.updated_at === local && cleanBlock(r).at) {      // same age, but this device got the row before it knew about times: take only the time
+            const b = cleanBlock(r); time.bind([b.at, b.minutes, b.remind, r.id]).stepReset(); changed++;
+          }
         }
-      } finally { sel.finalize(); ins.finalize(); }
+      } finally { sel.finalize(); ins.finalize(); if (time) time.finalize(); }
     }
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }

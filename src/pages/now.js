@@ -1,12 +1,15 @@
-// The Today page: the time and date, one task at a time (with arrows through all the others), and the rest of today.
+// The Today page: the time and date, one task at a time (with arrows through all the others), a verse, and the rest of today.
 import { el, button, iconBtn, icon } from '../ui/dom.js';
 import { row, dateButton, goalPath } from '../ui/lists.js';
 import { openEdit } from '../ui/edit-dialog.js';
 import { state } from '../core/state.js';
-import { makeFirst, markDone, lastEntry } from '../core/model.js';
-import { settings } from '../core/settings.js';
+import { makeFirst, markDone, lastEntry, addEntry, deleteEntry } from '../core/model.js';
+import { settings, saveSettings } from '../core/settings.js';
+import { readJSON, writeJSON } from '../core/storage.js';
+import { verseOf, verseNote, VERSE_TOPIC } from '../core/verses.js';
 import { todayStr, ymd } from '../core/dates.js';
 import { todayOrder, browseOrder, dayFacts, usualMinutes } from '../core/brief.js';
+import { isRunning, blockText } from '../core/blocks.js';
 import { currentPage, refresh } from '../core/router.js';
 import { metricFrom } from '../connectors/index.js';
 import { advice, onHelperChange } from '../connectors/helper.js';
@@ -15,7 +18,7 @@ import { placeLine } from '../features/conditions.js';
 import { setBar, small } from '../features/sidebars.js';
 import { focusOn, stopFocus, focusStatus, onFocusChange } from '../features/focus/timer.js';
 
-const SHOWN = 3;
+const SHOWN = 3, FOLDED = 'compass.today.then';
 let showAll = false;
 let looking = null, first = null;      // the task the arrows brought up (null: the one that is due now), and today's first task when they did
 
@@ -25,9 +28,11 @@ function facts(today) {
   return dayFacts({ hours: v('sleep.hours'), score: v('sleep.score'), battery: v('body.battery'), quality: v('sleep.quality'), ...pickOwn(lastEntry(today) || {}) });
 }
 
+const clockNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const running = () => state.tasks.find((t) => isRunning(t, todayStr(), clockNow()))?.id;      // the block you are in comes first, until it ends
 // Every open task in the order of the arrows, and the one to show.
 function where() {
-  const today = todayStr(), due = todayOrder(state.tasks, today), all = browseOrder(state.tasks, today), f = focusStatus();
+  const today = todayStr(), due = todayOrder(state.tasks, today, clockNow()), all = browseOrder(state.tasks, today, clockNow()), f = focusStatus();
   if (first !== (due[0] || {}).id) { first = (due[0] || {}).id; looking = null; }     // your plan changed: back to the top
   const focused = (f.focusing || f.paused) && all.find((t) => t.id === f.task);
   return { today, due, all, f, focused, t: all.find((t) => t.id === looking) || focused || all[0] };
@@ -42,9 +47,9 @@ function step(n) {
 function whenLabel(t, today, due) {
   const day = (d) => new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), soon = new Date();
   soon.setDate(soon.getDate() + 1);
-  if (t.due === today) return 'Today';
+  if (t.due === today) return t.at ? `Today, ${blockText(t)}` : 'Today';
   if (t.due && t.due < today) return `Overdue since ${day(t.due)}`;
-  const label = !t.due ? 'No date yet' : t.due === ymd(soon) ? 'Planned for tomorrow' : `Planned for ${day(t.due)}`;
+  const label = !t.due ? 'No date yet' : (t.due === ymd(soon) ? 'Planned for tomorrow' : `Planned for ${day(t.due)}`) + (t.at ? `, ${blockText(t)}` : '');
   return due.length ? label : `Nothing left for today · ${label}`;
 }
 
@@ -87,7 +92,7 @@ function oneThing() {
     if (usual) say.append(el('p', 'k', `Usually about ${usual} min.`));
     box.append(say);
     actions.append(begin, button('Done', () => markDone(t, true)));
-    if (all.length > 1) actions.append(button('Not now', () => { if (t === due[0] && due.length > 1) makeFirst(due[1]); else step(1); }));
+    if (all.length > 1) actions.append(button('Not now', () => { if (t === due[0] && due.length > 1 && t.id !== running()) makeFirst(due[1]); else step(1); }));
   }
   if (all.length > 1) {
     const arrows = el('span', 'arrows'), arrow = (name, title, n) => { const b = iconBtn('', title, () => { step(n); document.querySelector(`#one [title="${title}"]`).focus(); }); b.append(icon(name)); return b; };
@@ -98,8 +103,22 @@ function oneThing() {
   return box;
 }
 
+// The verse of the day. The bookmark puts it in your journal; pressing it again takes it out, unless you wrote something with it.
+function verse() {
+  const v = verseOf(todayStr()), hindi = settings.now.hindi, box = el('section', 'verse'), foot = el('p', 'k');
+  const kept = state.journal.find((e) => e.note?.startsWith(v.sanskrit)), own = kept && ![true, false].some((h) => kept.note === verseNote(v, h));
+  const sa = el('p', 'sa', v.sanskrit), means = el('p', 'means', hindi ? v.hindi : v.english);
+  sa.lang = 'sa'; means.lang = hindi ? 'hi' : 'en';
+  const other = button(hindi ? 'English' : 'हिन्दी', () => { settings.now.hindi = !hindi; saveSettings(); refresh(); });
+  other.lang = hindi ? 'en' : 'hi'; other.title = 'Change the language of the meaning';
+  const keep = iconBtn('', own ? 'In your journal, with your own words' : kept ? 'Take it out of the journal' : 'Keep it in the journal', () => (kept ? deleteEntry(kept.id) : addEntry({ note: verseNote(v, hindi), topics: VERSE_TOPIC })));
+  keep.append(icon('bookmark')); keep.classList.toggle('on', !!kept); keep.disabled = !!own;
+  foot.append(v.source, other, keep); box.append(sa, means, foot);
+  return box;
+}
+
 function restOfToday() {
-  const today = todayStr(), due = todayOrder(state.tasks, today);
+  const today = todayStr(), due = todayOrder(state.tasks, today, clockNow());
   const box = el('section', 'rest'), done = state.tasks.filter((t) => t.done && t.due === today), others = due.slice(1);
   if (!others.length && !done.length) return box;
   const ul = el('ul', 'tasks');
@@ -108,11 +127,14 @@ function restOfToday() {
     li.append(up); ul.append(li);
   });
   if (showAll || !others.length) done.forEach((t) => ul.append(row(t)));
-  box.append(el('h3', null, others.length ? 'Then' : 'Done today'), ul);
+  const part = el('details'), head = el('summary');
+  head.append(el('h3', null, others.length ? 'Then' : 'Done today'), el('span', 'k', String(others.length || done.length)), icon('left'));
+  part.open = !readJSON(FOLDED, small()); head.onclick = () => writeJSON(FOLDED, part.open);      // folded at first on a phone, then as you left it (the click comes before it opens or shuts)
+  part.append(head, ul); box.append(part);
   const hidden = Math.max(0, others.length - SHOWN);
   if (hidden || (done.length && others.length)) {
     const label = showAll ? 'Show less' : [hidden && `${hidden} more`, done.length && `${done.length} done`].filter(Boolean).join(' · ');
-    box.append(button(label, () => { showAll = !showAll; refresh(); }, 'quiet'));
+    part.append(button(label, () => { showAll = !showAll; refresh(); }, 'quiet'));
   }
   return box;
 }
@@ -120,7 +142,7 @@ function restOfToday() {
 export function render(root) {
   const low = el('div', 'low');
   low.append(restOfToday());
-  root.append(placeLine(), oneThing(), low);
+  root.append(placeLine(), oneThing(), ...(settings.now.verse ? [verse()] : []), low);
 }
 
 // Redraw only the parts that changed by themselves, so what you are typing is never lost.
@@ -134,7 +156,8 @@ export function initNow() {
     if (currentPage() !== 'today' || e.target.closest?.('input, textarea, select, dialog, [role=menu]') || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1);
   });
-  const clock = () => { redrawLine(); setTimeout(clock, 60000 - Date.now() % 60000); };     // right as the minute changes
+  let block = running();
+  const clock = () => { redrawLine(); if (block !== running()) { block = running(); if (currentPage() === 'today') refresh(); } setTimeout(clock, 60000 - Date.now() % 60000); };     // right as the minute changes
   clock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) redrawLine(); });
   let day = todayStr();                            // left open overnight: start the new day
   setInterval(() => { if (day !== todayStr()) { day = todayStr(); if (currentPage() === 'today') refresh(); } }, 60000);

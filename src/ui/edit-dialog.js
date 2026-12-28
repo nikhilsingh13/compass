@@ -5,6 +5,7 @@ import { byId, directionById, createGoal, updateTask, deleteTask, setNotes } fro
 import { markdown, tick } from '../core/markdown.js';
 import { todayStr } from '../core/dates.js';
 import { cleanRule, describe, weekdayOf } from '../core/repeat.js';
+import { LENGTH, BEFORE } from '../core/blocks.js';
 
 const dlg = $('edit');
 let editingId = null;
@@ -57,10 +58,21 @@ function addBox() {
   text.setRangeText((fresh ? '' : '\n') + '- [ ] ', at, at, 'end'); text.focus(); text.oninput();
 }
 
+// A time makes it a block in the calendar. Length and reminder only show with a time.
+const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240];
+const long = (n) => (n < 60 ? `${n} min` : [Math.floor(n / 60) + ' h', n % 60 && `${n % 60} min`].filter(Boolean).join(' '));
+function fillBlock(t) {
+  const now = t.minutes || LENGTH;
+  $('e-at').value = t.at || ''; $('e-remind').checked = !!t.remind;
+  $('e-minutes').replaceChildren(...[...new Set([...LENGTHS, now])].sort((a, b) => a - b).map((n) => new Option(long(n), n)));
+  $('e-minutes').value = now; showBlock();
+}
+function showBlock() { const on = !!$('e-at').value; $('e-long').hidden = $('e-bell').hidden = !on; if (on && !$('e-due').value) $('e-due').value = todayStr(); }
+
 export function openEdit(id) {
   const t = byId(id); if (!t) return;
   editingId = id;
-  $('e-title').value = t.title; $('e-due').value = t.due || '';
+  $('e-title').value = t.title; $('e-due').value = t.due || ''; fillBlock(t);
   $('e-notes').value = t.notes || ''; $('e-done').checked = t.done;
   fillGoals($('e-goal'), t.goalId || ''); fillRepeat(t.repeat); showNotes(!!(t.notes || '').trim());
   dlg.showModal();
@@ -87,6 +99,8 @@ export function askNewGoal(sel) {
 
 export function initEditDialog() {
   $('e-repeat').onchange = () => { $('e-every').hidden = $('e-repeat').value !== 'every'; };
+  $('e-at').onchange = showBlock;
+  $('e-due').onchange = () => { if (!$('e-due').value) { $('e-at').value = ''; showBlock(); } };
   $('e-goal').onchange = () => askNewGoal($('e-goal'));
   $('e-write').onclick = () => { const read = $('e-read').hidden; showNotes(read); if (!read) $('e-notes').focus(); };
   $('e-read').onclick = (e) => {                          // the words next to a box tick it too
@@ -116,6 +130,7 @@ export function initEditDialog() {
     const goal = $('e-goal').value;
     updateTask(t, {
       title: $('e-title').value, due: $('e-due').value, notes: $('e-notes').value, done: $('e-done').checked,
+      at: $('e-at').value || null, minutes: Number($('e-minutes').value), remind: $('e-remind').checked ? BEFORE : null,
       goalId: goal !== '__new' ? goal : null, repeat: repeatFromForm(),
     });
   };

@@ -6,6 +6,7 @@ import { db } from '../db/db.js';
 import { todayStr, ymd } from './dates.js';
 import { cleanRule, nextAfter } from './repeat.js';
 import { combined, nameKey } from './doubles.js';
+import { cleanBlock, NO_BLOCK, LENGTH, toMinutes, toTime } from './blocks.js';
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const byId = (id) => state.tasks.find((t) => t.id === id);
@@ -29,7 +30,7 @@ export function addTask(title, due, goalId) {
 // Finishing a repeating task keeps a finished copy (so your history shows it) and moves the task itself to its next date.
 function finishRepeating(t) {
   const now = new Date().toISOString();
-  state.tasks.push({ id: newId(), title: t.title, notes: t.notes || '', due: t.due, goalId: t.goalId, done: true, completedAt: now,
+  state.tasks.push({ id: newId(), title: t.title, notes: t.notes || '', due: t.due, ...cleanBlock(t), goalId: t.goalId, done: true, completedAt: now,
     starred: !!t.starred, repeat: null, created: now });
   if (t.repeat === 'monthly' && t.due) t.repeat = 'monthly:' + Number(t.due.slice(8));   // older rule: remember the day
   t.due = nextAfter(t.repeat, t.due, todayStr()) || t.due;
@@ -46,18 +47,18 @@ export function makeFirst(t) { t.rank = topRank() - 1; commit(); }
 export function addPlan(items) {
   const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
   const dates = { today: todayStr(), tomorrow: ymd(tomorrow), later: null }, start = topRank() - items.length;
-  items.forEach(({ title, when, goalId }, i) => {
+  items.forEach(({ title, when, goalId, at }, i) => {
     title = String(title).trim();
     if (!title) return;
     let t = state.tasks.find((x) => !x.done && x.title.toLowerCase() === title.toLowerCase());
     if (!t) { t = { id: newId(), title, notes: '', due: null, goalId: null, done: false, starred: false, repeat: null, created: new Date().toISOString() }; state.tasks.push(t); }
     if (goalId) t.goalId = goalId;
-    if (dates[when]) { t.due = dates[when]; t.rank = start + i; }
+    if (dates[when]) { t.due = dates[when]; t.rank = start + i; if (at) Object.assign(t, cleanBlock({ at, minutes: t.minutes, remind: t.remind })); }
   });
   commit();
 }
-// Puts tasks on a day, in the order given, before what is already there. A new title that you already have open and without a later date is moved, not doubled.
-export function planDay(ids, date, title) {
+// Puts tasks on a day, in the order given, before what is already there. With a time they become blocks, one after the other. A new title that you already have open and without a later date is moved, not doubled.
+export function planDay(ids, date, title, at) {
   const list = ids.map(byId).filter(Boolean);
   if (title) {
     let t = state.tasks.find((x) => !x.done && !x.repeat && (!x.due || x.due <= todayStr()) && nameKey(x.title) === nameKey(title));
@@ -65,7 +66,12 @@ export function planDay(ids, date, title) {
     list.push(t);
   }
   const start = topRank() - list.length;
-  list.forEach((t, i) => { t.due = date; t.rank = start + i; });
+  let next = at ? toMinutes(at) : 0;
+  list.forEach((t, i) => {
+    t.due = date; t.rank = start + i;
+    Object.assign(t, at && next < 1440 ? cleanBlock({ at: toTime(next), minutes: t.minutes || LENGTH, remind: t.remind }) : NO_BLOCK);      // an old time means nothing on a new day
+    next += t.minutes || 0;
+  });
   commit();
 }
 // Each list of ids becomes one task: the first stays and takes over what it misses, also the focus time. Returns a function that puts everything back.
@@ -91,12 +97,15 @@ export function mergeTasks(lists) {
 }
 export function setNotes(t, notes) { t.notes = notes; commit(); }
 export function toggleStar(t) { t.starred = !t.starred; commit(); }
-export function moveTask(t, due) { t.due = due; commit(); }
-export function updateTask(t, { title, due, notes, done, goalId, repeat }) {
+export function moveTask(t, due) { t.due = due; if (!due) Object.assign(t, NO_BLOCK); commit(); }
+// Moved or stretched in the calendar. Without a time it is a task for the whole day again.
+export function moveBlock(t, due, at, minutes) { t.due = due; Object.assign(t, cleanBlock({ at, minutes: minutes || t.minutes, remind: t.remind })); commit(); }
+export function updateTask(t, { title, due, notes, done, goalId, repeat, at = t.at, minutes = t.minutes, remind = t.remind }) {
   t.title = title.trim() || t.title;
   t.notes = notes; t.goalId = goalId || null;
   t.repeat = cleanRule(repeat);
-  t.due = due || (t.repeat ? todayStr() : null);      // a repeating task always has a date
+  Object.assign(t, cleanBlock({ at, minutes, remind }));
+  t.due = due || (t.repeat || t.at ? todayStr() : null);      // a repeating task and a block always have a date
   if (done && t.repeat && !t.done) finishRepeating(t); else setDone(t, done);
   commit();
 }

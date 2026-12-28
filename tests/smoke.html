@@ -74,6 +74,8 @@ async function run() {
   await click(byText('#one button', 'Not now')); if (one() !== 'Late report') log.push('!! Not now did not move on: ' + one());
   await click($$('.rest li').find((l) => /Run 5k/.test(l.textContent)).querySelector('button.icon')); if (one() !== 'Run 5k') log.push('!! the arrow did not make a task first: ' + one());
   snap('today: reordered', '#view-today');
+  { const fold = $('.rest details'); if (!fold.open) await click($('.rest summary')); await click($('.rest summary')); await go('data'); await go('today'); if ($('.rest details').open) log.push('!! Then does not stay folded'); await click($('.rest summary')); if (!$('.rest details').open) log.push('!! Then does not open again');
+await click($('.verse .icon')); if (!$('.verse .icon.on')) log.push('!! the verse is not kept'); const line = $('.verse .means').textContent.slice(0, 20); await go('journal'); if (!$('#view-journal').textContent.includes('Verses')) log.push('!! the verse is not in the journal: ' + line); await go('today'); await click($('.verse .icon')); if ($('.verse .icon.on')) log.push('!! the verse does not leave the journal'); }
   await click($('.rest button.quiet')); snap('today: all shown', '#view-today'); if (!/Pay rent/.test($('.rest').textContent)) log.push('!! done tasks are not shown'); await click($('.rest button.quiet'));
   { const face = (n) => $$('#feel-faces button')[n]; if (!$('#feel').hidden) log.push('!! the words show before a face is pressed');
     await click(face(0)); if ($('#feel').hidden || $('#feel-word').textContent !== 'Heavy' || face(0).getAttribute('aria-pressed') !== 'true') log.push('!! pressing a face does not work');
@@ -207,7 +209,9 @@ async function run() {
   key('Escape'); await settle(); snap('popover closed with Esc', '#pop');
   await click(byText('.fc-toolbar button', 'List')); snap('calendar list view', '#view-calendar');
   // Plan a day: something new, and several you already have
-  { const adds = () => $$('.fc-list-event.plan'); if (!adds().length) log.push('!! no + Add in the list'); await click(adds()[0].querySelector('.fc-list-event-title')); await settle(200);
+  { const adds = () => $$('.fc-list-event.plan').filter((e) => /\+ Add/.test(e.textContent)), folds = () => $$('.fc-list-event.plan').filter((e) => /\d+ more/.test(e.textContent)), lines = () => $$('.fc-list-event').length;
+    if (folds().length) { const n = lines(); await click(folds()[0].querySelector('.fc-list-event-title')); await settle(200); if (lines() <= n) log.push('!! "more" does not unfold the day'); await click($$('.fc-list-event.plan').find((e) => /Show less/.test(e.textContent)).querySelector('.fc-list-event-title')); await settle(200); if (lines() !== n) log.push('!! "Show less" does not fold it again'); } else log.push('!! a full day is not folded');
+    if (!adds().length) log.push('!! no + Add in the list'); await click(adds()[0].querySelector('.fc-list-event-title')); await settle(200);
     if (!$('#plan').open) log.push('!! + Add does not open the day'); if (!$('#plan .pick')) log.push('!! nothing to choose from');
     await type('#plan input[type=text]', 'Planned new thing'); await submit('#plan form'); await settle(200); if (!/Planned new thing/.test($('#plan').textContent)) log.push('!! a new task is not on the day');
     const names = $$('#plan .pick span').slice(0, 2).map((s) => s.firstChild.textContent); for (const i of [0, 1]) await click($$('#plan .pick input')[i]);

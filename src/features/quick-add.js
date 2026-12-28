@@ -30,7 +30,7 @@ function finished(dialog) {                         // a quiet tick on the butto
 
 // ---------- a to-do ----------
 function pickDay(day) {
-  when = day;
+  when = day; $('q-at').hidden = day === 'later'; if (day === 'later') $('q-at').value = '';
   $('q-when').querySelectorAll('button').forEach((b) => { const on = b.dataset.when === day; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
 }
 function openTodo() { slide(false); fillGoals($('q-goal'), ''); $('quick').showModal(); $('q-title').focus(); }
@@ -63,7 +63,7 @@ export function initQuickAdd() {
     e.preventDefault();
     const title = $('q-title').value.trim();
     if (!title) return;
-    $('q-title').value = ''; finished('quick'); addPlan([{ title, when, goalId: $('q-goal').value || null }]);
+    $('q-title').value = ''; finished('quick'); addPlan([{ title, when, at: $('q-at').value, goalId: $('q-goal').value || null }]); $('q-at').value = '';
   };
 
   text.maxLength = LONGEST;

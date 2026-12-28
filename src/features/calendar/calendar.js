@@ -1,53 +1,85 @@
-// The Calendar page (FullCalendar, loaded from vendor/). Each task with a due date is an event.
+// The Calendar page (FullCalendar, loaded from vendor/). A task with a date is an event for the whole day, one with a time is a block you can move and stretch.
 import { $ } from '../../ui/dom.js';
 import { state } from '../../core/state.js';
-import { byId, moveTask } from '../../core/model.js';
+import { byId, moveBlock } from '../../core/model.js';
+import { LENGTH, toMinutes } from '../../core/blocks.js';
 import { ymd, todayStr } from '../../core/dates.js';
+import { todayOrder } from '../../core/brief.js';
 import { onNavigate } from '../../core/router.js';
 import { openEdit } from '../../ui/edit-dialog.js';
 import { openPlan } from './plan-day.js';
+import { appointmentEvents, onAppointments } from './appointments.js';
 import { updateBadges, showPop, hidePop } from './day-popover.js';
 
-let calendar;
+let calendar, shown = 0;
 
-const events = () => state.tasks.filter((t) => t.due).map((t) => ({
-  id: t.id, title: t.title, start: t.due, allDay: true, place: t.done ? 1 : 0, classNames: t.done ? ['done'] : [],
-}));
+// Blocks always show. Of the tasks for the whole day only the first few do, in the order of Today, then "17 more".
+const MORE = 'more ', unfolded = new Set(), few = () => (innerHeight < 500 && innerWidth > 800 ? 2 : 3);      // a phone held sideways has little height
+function events() {
+  const FEW = few(), out = [], days = new Map(), base = (t) => ({ id: t.id, title: t.title, classNames: t.done ? ['done'] : [] });
+  state.tasks.forEach((t) => {
+    if (!t.due) return;
+    if (t.at) out.push({ ...base(t), start: `${t.due}T${t.at}`, end: until(t), allDay: false, place: 0 });
+    else if (days.has(t.due)) days.get(t.due).push(t); else days.set(t.due, [t]);
+  });
+  days.forEach((list, day) => {
+    const all = [...todayOrder(list, day), ...list.filter((t) => t.done)], fold = all.length > FEW + 1, open = !fold || unfolded.has(day);      // "1 more" would take as much room as the task
+    (open ? all : all.slice(0, FEW)).forEach((t, nr) => out.push({ ...base(t), start: day, allDay: true, place: 1, nr }));
+    if (fold) out.push({ id: MORE + day, title: open ? 'Show less' : `${all.length - FEW} more`, start: day, allDay: true, place: 2, editable: false, interactive: true, classNames: ['plan'] });
+  });
+  return out;
+}
+// In the list the day unfolds; in the week and the day its panel opens, so the hours stay in sight.
+function more(day, anchor) {
+  if (calendar.view.type !== 'listWeek' && !unfolded.has(day)) return showPop(anchor, day, true);
+  if (!unfolded.delete(day)) unfolded.add(day);
+  refreshCalendar();
+}
+function until(t) { const d = new Date(t.due + 'T00:00'); d.setMinutes(toMinutes(t.at) + (t.minutes || LENGTH)); return d; }
+const clock = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+// After dragging or stretching. Dropped on the whole-day line, a block loses its time.
+function moved(info) {
+  const t = byId(info.event.id), { start, end, allDay } = info.event;
+  if (!t || !start) return info.revert();
+  moveBlock(t, ymd(start), allDay ? null : clock(start), end && !allDay ? Math.round((end - start) / 60000) : null);
+}
 // "+ Add" as the last line of every day from today on, also when nothing is planned. The month grid hides it, like every title.
 const PLAN = 'plan ';
 function adders(from, to) {
   const out = [], today = todayStr();
-  for (const d = new Date(from); d < to; d.setDate(d.getDate() + 1)) { const day = ymd(d); if (day >= today) out.push({ id: PLAN + day, title: '+ Add', start: day, allDay: true, place: 2, editable: false, interactive: true, classNames: ['plan'] }); }
+  for (const d = new Date(from); d < to; d.setDate(d.getDate() + 1)) { const day = ymd(d); if (day >= today) out.push({ id: PLAN + day, title: '+ Add', start: day, allDay: true, place: 3, editable: false, interactive: true, classNames: ['plan'] }); }
   return out;
 }
+
+const CLOCK = { hour: '2-digit', minute: '2-digit', hour12: false };
 
 export function initCalendar() {
   const narrow = matchMedia('(max-width: 800px)').matches;
   calendar = new FullCalendar.Calendar($('calendar'), {
     initialView: narrow ? 'listWeek' : 'dayGridMonth',
     height: '100%', firstDay: 1, weekNumbers: true, nowIndicator: true, editable: true, selectable: false,
-    eventOrder: 'start,-duration,allDay,place,title',
-    ...(narrow ? { views: { listWeek: { titleFormat: { month: 'short', day: 'numeric' } }, timeGridWeek: { titleFormat: { month: 'short', day: 'numeric' } }, dayGridMonth: { titleFormat: { month: 'short', year: 'numeric' } } } } : {}),
-    headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,listWeek' },
-    buttonText: { dayGridMonth: 'Month', timeGridWeek: 'Week', listWeek: 'List', today: 'Today' },
+    eventOrder: 'place,start,-duration,allDay,nr,title',      // blocks by the clock, then the tasks of the day, what is finished, and + Add
+    scrollTime: `${String(Math.max(0, new Date().getHours() - 1)).padStart(2, '0')}:00`, defaultTimedEventDuration: { minutes: LENGTH }, snapDuration: { minutes: 15 }, eventTimeFormat: CLOCK, slotLabelFormat: CLOCK, allDayText: '',
+    views: { timeGridWeek: { displayEventTime: false }, timeGridDay: { displayEventTime: false, dayHeaders: false, titleFormat: { weekday: narrow ? 'short' : 'long', day: 'numeric', month: narrow ? 'short' : 'long' } }, ...(narrow ? { listWeek: { titleFormat: { month: 'short', day: 'numeric' } }, timeGridWeek: { displayEventTime: false, titleFormat: { month: 'short', day: 'numeric' } }, dayGridMonth: { titleFormat: { month: 'short', year: 'numeric' } } } : {}) },      // in the week the hours stand on the left
+    headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek' },
+    buttonText: { dayGridMonth: 'Month', timeGridWeek: 'Week', timeGridDay: 'Day', listWeek: 'List', today: 'Today' },
+    windowResize: () => { if (shown !== few()) { shown = few(); refreshCalendar(); } },
     // FullCalendar hands this function a callback and waits for it to be called.
-    events: (info, ok) => { ok([...events(), ...adders(info.start, info.end)]); setTimeout(updateBadges, 0); },
+    events: (info, ok) => { ok([...events(), ...appointmentEvents(), ...adders(info.start, info.end)]); setTimeout(updateBadges, 0); },
     datesSet: () => setTimeout(updateBadges, 0),
     // Clicking a day opens its panel (the count badge does the same by itself).
     dateClick: (info) => {
       if (info.jsEvent && info.jsEvent.target.closest && info.jsEvent.target.closest('.badge')) return;
+      if (!info.allDay) return openPlan(ymd(info.date), clock(info.date));                     // a free hour in the week: what goes here?
       showPop(info.dayEl, info.dateStr, true);
     },
-    eventClick: (info) => { const id = info.event.id; if (id.startsWith(PLAN)) openPlan(id.slice(PLAN.length)); else openEdit(id); },
-    eventDrop: (info) => {
-      const t = byId(info.event.id);
-      if (!t || !info.event.start) return info.revert();
-      moveTask(t, ymd(info.event.start));
-    },
+    eventClick: (info) => { const id = info.event.id; if (info.event.extendedProps.outside) return; if (id.startsWith(MORE)) more(id.slice(MORE.length), info.el); else if (id.startsWith(PLAN)) openPlan(id.slice(PLAN.length)); else openEdit(id); },
+    eventDrop: moved, eventResize: moved,
   });
-  calendar.render();
+  shown = few(); calendar.render();
+  onAppointments(refreshCalendar);
   onNavigate((page) => {
-    hidePop();
+    hidePop(); if (page !== 'calendar') unfolded.clear();
     if (page === 'calendar') setTimeout(() => { calendar.updateSize(); updateBadges(); }, 0);
   });
 }

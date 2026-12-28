@@ -3,6 +3,16 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.7.0
+- Give a task a time and it is a block in the calendar, with a length (30 minutes unless you change it). Move it, stretch it, or press a free hour in the week to fill it. Without a time it stays a task for the day.
+- Today: a verse for the day in Sanskrit, with its meaning in English or Hindi. The bookmark keeps it in your journal. You can turn it off in Settings.
+- Today: "Then" can be folded away, and the task and its buttons are smaller.
+- Today: the block you are in comes first until it ends.
+- Calendar: a Day view, between Week and List.
+- Calendar: a day shows its first three tasks and "17 more". Focus and Your day make room for it, also when you hold the phone sideways.
+- Phone app: your appointments from Google Calendar in the calendar, reading only. They stay on the phone and are never stored or synced.
+- Phone app: a quiet reminder 10 minutes before a block, if you tick it in the task. It says the time, never the name.
+
 ## 0.6.0
 - Device numbers: the phone app leads. The laptop only adds what Health Connect does not have, so two readings of the same thing no longer mix.
 - "Daily data" is now called "Data", with calories burned. In the phone app: today's heart rate as a line, with the time of the last beat.
