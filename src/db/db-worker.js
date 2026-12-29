@@ -38,6 +38,8 @@ const MIGRATIONS = [
   `ALTER TABLE tasks ADD COLUMN archived INTEGER; ALTER TABLE goals ADD COLUMN archived INTEGER; ALTER TABLE directions ADD COLUMN archived INTEGER;`,
   // 9: workouts as your watch wrote them down: when (milliseconds), what kind, and the heart rate during it. date = the day it ended.
   `CREATE TABLE workouts (id TEXT PRIMARY KEY, date TEXT NOT NULL, start INTEGER NOT NULL, finish INTEGER NOT NULL, name TEXT NOT NULL, kind INTEGER, hr_avg INTEGER, hr_max INTEGER, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0);`,
+  // 10: what one device shows on all of them, each as one text that is replaced as a whole. So far: 'appointments', written by the phone.
+  `CREATE TABLE outside (id TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0);`,
 ];
 
 // How each table maps between app objects and rows. key = primary key column.
@@ -52,6 +54,7 @@ const TABLES = {
   days: { key: 'date', cols: ['date', 'sleep', 'quality', 'mood', 'note'], fromRow: (r) => ({ date: r.date, sleep: r.sleep, quality: r.quality, mood: r.mood, note: r.note }), toRow: (o) => [o.date, o.sleep ?? null, o.quality ?? null, o.mood ?? null, o.note ?? null] },
   journal: { key: 'id', cols: ['id', 'at', 'date', 'mood', 'note', 'battery', 'topics'], fromRow: (r) => ({ id: r.id, at: r.at, date: r.date, mood: r.mood, note: r.note, battery: r.battery, topics: r.topics }), toRow: (o) => [o.id, o.at, o.date, o.mood ?? null, o.note ?? null, o.battery ?? null, o.topics ?? null] },
   workouts: { key: 'id', cols: ['id', 'date', 'start', 'finish', 'name', 'kind', 'hr_avg', 'hr_max'], fromRow: (r) => ({ id: r.id, date: r.date, start: r.start, finish: r.finish, name: r.name, kind: r.kind, avg: r.hr_avg, max: r.hr_max }), toRow: (o) => [o.id, o.date, o.start, o.finish, o.name, o.kind ?? null, o.avg ?? null, o.max ?? null] },
+  outside: { key: 'id', cols: ['id', 'value'], fromRow: (r) => ({ id: r.id, value: r.value }), toRow: (o) => [o.id, o.value] },
   sessions: { key: 'at', cols: ['at', 'date', 'minutes', 'task'], fromRow: (r) => ({ at: r.at, date: r.date, minutes: r.minutes, task: r.task }), toRow: (o) => [o.at, o.date, o.minutes, o.task ?? null] },
 };
 
@@ -122,7 +125,7 @@ function putMetrics(rows) {
 // Columns that came later. A device with an older version does not send them, and drops them from what it receives.
 const LATE = { tasks: ['at', 'minutes', 'remind', 'archived'], goals: ['archived'], directions: ['archived'] };
 const LATEST = 4e12;                               // the year 2096: a later date is a damaged row
-const SYNC_TABLES = ['directions', 'goals', 'tasks', 'days', 'journal', 'sessions', 'metrics', 'workouts'];
+const SYNC_TABLES = ['directions', 'goals', 'tasks', 'days', 'journal', 'sessions', 'metrics', 'workouts', 'outside'];
 function dump() { return Object.fromEntries(SYNC_TABLES.map((t) => [t, rows(`SELECT * FROM ${t}`)])); }
 // Newer row wins (by updated_at). Column and table names come from our own schema, never from the incoming data.
 function merge(remote) {

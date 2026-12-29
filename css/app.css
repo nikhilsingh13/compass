@@ -241,7 +241,7 @@ button.flat:hover { color: var(--text); }
 .one .say { max-width: 32em; margin: 6px 0 14px; color: var(--muted); font-size: 15px; } .one .say p + p { margin-top: 6px; }
 .one .say button { min-height: 32px; padding: 2px 10px; margin-left: 4px; }
 .one .actions { gap: 10px; align-items: center; } .one .title + .actions { margin-top: 20px; }
-.one .actions > button { min-height: 36px; padding: 0 14px; font-size: 14px; }
+.one .actions > button { min-height: 36px; padding: 0 14px; font-size: 14px; } .one .actions > button:not(.primary) { border-color: transparent; background: none; color: var(--muted); } .one .actions > button:not(.primary):is(:hover, :focus-visible) { color: var(--text); }
 .arrows { display: flex; margin-left: 4px; } .arrows .icon { width: 42px; height: 42px; padding: 0; border: 0; background: none; display: grid; place-items: center; } .arrows .icon:hover { color: var(--text); }
 .page .low { max-width: 560px; }
 .low .rest:empty { display: block; }

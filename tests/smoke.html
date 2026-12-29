@@ -71,7 +71,7 @@ async function run() {
     if (one() !== start || all.size !== 20 || !all.has('Plan trip') || !all.has('Loose task 14') || all.has('Pay rent')) log.push('!! the arrows do not go through every open task: ' + [...all].join(', '));
     await click('#one [title="Previous task"]'); if (!/No date yet/.test($('#one').textContent)) log.push('!! previous does not wrap round: ' + $('#one').textContent);
     key('ArrowRight'); await settle(); if (one() !== start) log.push('!! the arrow key does not work'); }
-  await click(byText('#one button', 'Not now')); if (one() !== 'Late report') log.push('!! Not now did not move on: ' + one());
+  if (byText('#one button', 'Not now')) log.push('!! Not now is back');
   await click($$('.rest li').find((l) => /Run 5k/.test(l.textContent)).querySelector('button.icon')); if (one() !== 'Run 5k') log.push('!! the arrow did not make a task first: ' + one());
   snap('today: reordered', '#view-today');
   { const fold = $('.rest details'); if (!fold.open) await click($('.rest summary')); await click($('.rest summary')); await go('data'); await go('today'); if ($('.rest details').open) log.push('!! Then does not stay folded'); await click($('.rest summary')); if (!$('.rest details').open) log.push('!! Then does not open again');

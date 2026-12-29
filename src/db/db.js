@@ -4,8 +4,8 @@
 // and `compass-synced` ({detail: all data}) when a sync brought in another device's changes.
 import { readJSON } from '../core/storage.js';
 
-const TABLES = ['tasks', 'directions', 'goals', 'days', 'journal', 'sessions', 'workouts'];
-const KEYS = { tasks: 'id', directions: 'id', goals: 'id', days: 'date', journal: 'id', sessions: 'at', workouts: 'id' };
+const TABLES = ['tasks', 'directions', 'goals', 'days', 'journal', 'sessions', 'workouts', 'outside'];
+const KEYS = { tasks: 'id', directions: 'id', goals: 'id', days: 'date', journal: 'id', sessions: 'at', workouts: 'id', outside: 'id' };
 const LEGACY = { tasks: 'compass.v1', tree: 'compass.tree.v1', days: 'compass.days', journal: 'compass.journal', sessions: 'compass.sessions' };
 let worker, nextId = 1, mode = 'local', problem = '';
 const pending = new Map();

@@ -44,5 +44,5 @@ export function layersPanel(changed) {
   const own = (layer, label) => checkRow(label, shows(layer), (on) => { on ? hidden.delete(layer) : hidden.add(layer); writeJSON(KEY, [...hidden]); changed(); });
   const google = googleCalendars();
   return [el('h4', null, 'Calendars'), own('tasks', 'Tasks'), ...Object.keys(SORTS).map((s) => own(LAYER(s), SORTS[s].label)), ...google.map((c) => checkRow(c.name, c.on, (on) => chooseCalendar(c.id, on))),
-    ...(google.length ? [] : [note('Your Google calendars show in the phone app, when they are switched on in Settings.')])];
+    ...(google.length ? [] : [note('Your Google calendars come from the phone app. Switch them on there, in Settings.')])];
 }

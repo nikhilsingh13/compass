@@ -3,6 +3,11 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.9.1
+- Calendar: the list opens at today. Earlier days of the week are above it.
+- Today: calmer buttons. "Not now" is gone; the arrows show another task, and ↑ under Then puts one first.
+- The appointments from your phone are in the calendar on your other devices too. They travel with the sync, encrypted when you switched that on. They are not in the backup file you download.
+
 ## 0.9.0
 - Workouts from your watch are in the calendar at the time you really trained. Press one for its length and heart rate. The phone app brings them, sync takes them to your other devices.
 - The same for meditations that an app on your phone writes down.

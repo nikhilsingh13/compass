@@ -32,6 +32,15 @@ function events() {
   });
   return out;
 }
+// The list opens at today: the days before it are above, up to Monday, and the rest of the week is below.
+function toToday() {
+  const day = $('calendar').querySelector(`.fc-list-day[data-date="${todayStr()}"]`), box = day?.closest('.fc-scroller'), table = day?.closest('table');
+  if (!box || !box.clientHeight) return;
+  table.style.marginBottom = '0px';
+  const top = day.getBoundingClientRect().top - table.getBoundingClientRect().top;
+  table.style.marginBottom = `${Math.max(0, box.clientHeight - (table.offsetHeight - top))}px`;      // room below, so that late in the week today can still be on top
+  box.scrollTop = top;
+}
 // In the list the day unfolds; in the week and the day its panel opens, so the hours stay in sight.
 function more(day, anchor) {
   if (calendar.view.type !== 'listWeek' && !unfolded.has(day)) return showPop(anchor, day, true);
@@ -69,7 +78,7 @@ export function initCalendar() {
     windowResize: () => { if (shown !== few()) { shown = few(); refreshCalendar(); } },
     // FullCalendar hands this function a callback and waits for it to be called.
     events: (info, ok) => { ok([...events(), ...aroundEvents(hasHours()), ...adders(info.start, info.end)]); setTimeout(updateBadges, 0); },
-    datesSet: () => { if (hours !== hasHours()) { hours = hasHours(); setTimeout(refreshCalendar, 0); } setTimeout(updateBadges, 0); },
+    datesSet: () => { setTimeout(toToday, 0); if (hours !== hasHours()) { hours = hasHours(); setTimeout(refreshCalendar, 0); } setTimeout(updateBadges, 0); },
     customButtons: { layers: { text: 'Calendars', click: (e, b) => showPanel(b, layersPanel(refreshCalendar)) } },
     // Clicking a day opens its panel (the count badge does the same by itself).
     dateClick: (info) => {
@@ -84,7 +93,7 @@ export function initCalendar() {
   onAppointments(refreshCalendar);
   onNavigate((page) => {
     hidePop(); if (page !== 'calendar') unfolded.clear();
-    if (page === 'calendar') setTimeout(() => { calendar.updateSize(); updateBadges(); }, 0);
+    if (page === 'calendar') setTimeout(() => { calendar.updateSize(); updateBadges(); toToday(); }, 0);
   });
 }
 

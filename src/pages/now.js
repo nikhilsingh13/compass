@@ -93,7 +93,6 @@ function oneThing() {
     if (usual) say.append(el('p', 'k', `Usually about ${usual} min.`));
     box.append(say);
     actions.append(begin, button('Done', () => markDone(t, true)));
-    if (all.length > 1) actions.append(button('Not now', () => { if (t === due[0] && due.length > 1 && t.id !== running()) makeFirst(due[1]); else step(1); }));
   }
   if (all.length > 1) {
     const arrows = el('span', 'arrows'), arrow = (name, title, n) => { const b = iconBtn('', title, () => { step(n); document.querySelector(`#one [title="${title}"]`).focus(); }); b.append(icon(name)); return b; };
