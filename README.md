@@ -63,6 +63,15 @@ python3 backend/setup.py ghostfolio    # how close to a million, under goals wit
 
 Logins are kept in `~/.config/compass`, readable only by you. If [Ollama](https://ollama.com) is running, its first model gives journal entries a topic, finds tasks in them and advises on today's task (choose another with `COMPASS_MODEL=name`). What you write, task titles, sleep and mail subjects go only to that local model.
 
+## Your own copy of the database
+
+Run Compass on your computer (`python3 scripts/serve.py`), open http://localhost:8000 and sign in to Google. After each sync the helper keeps the whole database as a file in `~/.local/share/compass`, readable only by you: the latest, the last 7 days you used it, and one for every month. The files are not encrypted; any SQLite program opens them. To get something back:
+
+```
+python3 backend/copies.py              # which copies there are
+python3 backend/copies.py 2026-01-31   # makes a file you can load in Settings, Backup
+```
+
 ## Privacy
 
 Everything stays on your computer unless you switch on weather or sign in with Google. Weather sends a rounded location (about 10 km) and your IP address to [Open-Meteo](https://open-meteo.com/), whose weather data is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Garmin and Withings numbers are part of the synced data; mail and portfolio are never stored in the browser or synced. With Google, one file goes to a hidden folder of YOUR Drive (permission `drive.appdata`: Compass cannot see anything else there). You can add a passphrase so the file is encrypted before it leaves the browser. Backups, secrets and personal data are kept out of git by `.gitignore`; `scripts/check-gitignore.sh` verifies it.

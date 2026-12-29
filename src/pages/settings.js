@@ -2,6 +2,7 @@
 import { el, note, checkRow, button } from '../ui/dom.js';
 import { render as renderFocus } from './focus.js';
 import { exportBackup, pickBackup } from '../features/backup.js';
+import { copyLine } from '../features/local-copy.js';
 import { notify } from '../core/state.js';
 import { settings, saveSettings } from '../core/settings.js';
 import { currentPage, go, refresh } from '../core/router.js';
@@ -27,6 +28,7 @@ function backupPane(p) {
   save.id = 'btn-export'; load.id = 'btn-import';
   row.append(save, load);
   p.append(el('h3', 'ptitle', 'Backup'), note('One file with your tasks, goals, journal, focus sessions, settings and what you entered by hand. Numbers from Garmin and Withings are not in it. Loading adds what is missing; it never removes anything.'), row);
+  p.append(el('h3', null, 'By itself'), note(copyLine()));
 }
 
 // The phone app adds its own page here: a name, what to draw, and whether it is on.

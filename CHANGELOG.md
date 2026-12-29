@@ -3,6 +3,9 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.8.0
+- Your own database file: when you run Compass on your computer and are signed in, it keeps a real SQLite copy in `~/.local/share/compass` after each sync, with one for each of the last 7 days you used it and one for every month.
+
 ## 0.7.2
 - Search looks through all your tasks: open ones first, then finished ones.
 - Find repeats only suggests open tasks. Finished ones are your history.

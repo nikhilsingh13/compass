@@ -7,13 +7,14 @@
 It tells the browser NOT to keep old copies of files (plain `http.server` lets Chrome mix old and new modules).
 Only this computer can reach it. The helper lives in backend/ and answers under /api/.
 """
-import http.server, json, os, posixpath, sys, urllib.parse
+import http.server, json, os, posixpath, sqlite3, sys, threading, urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'backend'))
-import api
+import api, copies
 
 LOCAL = {'localhost', '127.0.0.1'}
+SAVING = threading.Lock()          # one copy at a time
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -36,6 +37,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # Other websites must not reach your data: the header forces a browser check they fail, and the Host test stops DNS tricks.
         if self.headers.get('Host', '').rsplit(':', 1)[0] not in LOCAL or self.headers.get('X-Compass') != '1':
             return self.answer(403, {'error': 'not allowed'})
+        if path == '/api/copy':
+            return self.copy()
         body = None
         if self.command == 'POST':
             try:
@@ -46,6 +49,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except ValueError:
                 return self.answer(400, {'error': 'bad request'})
         self.answer(*api.handle(self.command, path, body))
+
+    def copy(self):        # the whole database, as the page has it: too big and not JSON, so not through api.py
+        try:
+            if self.command != 'POST':
+                return self.answer(200, copies.status())
+            size = int(self.headers.get('Content-Length', 0))
+            if not 0 < size <= copies.MOST:
+                return self.answer(400, {'error': 'bad request'})
+            with SAVING:
+                self.answer(200, copies.save(self.rfile.read(size)))
+        except ValueError as e:
+            self.answer(400, {'error': str(e)})
+        except (OSError, sqlite3.Error) as e:
+            self.answer(500, {'error': type(e).__name__})
 
     def do_GET(self):
         path = posixpath.normpath(urllib.parse.unquote(urllib.parse.urlsplit(self.path).path))

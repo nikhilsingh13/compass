@@ -5,8 +5,9 @@ from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 os.environ['COMPASS_CONFIG'] = tempfile.mkdtemp()
+os.environ['COMPASS_COPIES'] = tempfile.mkdtemp()
 sys.path[:0] = [str(ROOT / 'backend'), str(ROOT / 'scripts')]
-import api, garmin, ghostfolio, mail, place, serve, setup, store, suggest, web, withings
+import api, copies, garmin, ghostfolio, mail, place, serve, setup, store, suggest, web, withings
 
 NOW = dt.datetime(2026, 12, 22, 9, tzinfo=dt.timezone.utc)
 
@@ -214,6 +215,54 @@ class Database(unittest.TestCase):
         db.close()
 
 
+def database(tasks, journal=0):
+    """A small Compass database as bytes, made with the real migrations."""
+    import re, sqlite3
+    source = (ROOT / 'src/db/db-worker.js').read_text()
+    steps = re.findall(r'^  `(.*?)`,$', source[source.index('const MIGRATIONS'):source.index('// How each table maps')], re.S | re.M)
+    path = pathlib.Path(tempfile.mkdtemp()) / 'x.sqlite3'; db = sqlite3.connect(path)
+    for s in steps:
+        db.executescript(s)
+    db.executemany('INSERT INTO tasks (id, title, updated_at, at, minutes, due) VALUES (?,?,1,?,?,?)', [(f't{i}', f'Task {i}', '14:00', 30, '2026-01-02') for i in range(tasks)])
+    db.executemany("INSERT INTO journal (id, at, date, note, updated_at) VALUES (?, '2026-01-01T10:00:00Z', '2026-01-01', 'words', 1)", [(f'j{i}',) for i in range(journal)])
+    db.execute("INSERT INTO tasks (id, title, updated_at, deleted) VALUES ('gone', 'Gone', 1, 1)")
+    db.commit(); db.close()
+    return path.read_bytes()
+
+
+class Copies(unittest.TestCase):
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp()) / 'copies'
+        p = mock.patch('copies.FOLDER', self.folder); p.start(); self.addCleanup(p.stop)
+
+    def names(self, sub): return sorted(p.stem for p in (self.folder / sub).glob('*'))
+
+    def test_days_and_months(self):
+        for day in range(1, 11):
+            got = copies.save(database(20 + day, 3), dt.datetime(2026, 1, 25) + dt.timedelta(days=day))
+        self.assertEqual((got['tasks'], got['journal'], got['days']), (30, 3, 7))
+        self.assertEqual(self.names('days'), ['2026-01-29', '2026-01-30', '2026-01-31', '2026-02-01', '2026-02-02', '2026-02-03', '2026-02-04'])
+        self.assertEqual((self.names('months'), self.names('before')), (['2026-01', '2026-02'], []))
+        self.assertEqual({stat.S_IMODE(p.stat().st_mode) for p in self.folder.rglob('*.sqlite3')} | {stat.S_IMODE(self.folder.stat().st_mode)}, {0o600, 0o700})
+
+    def test_a_good_copy_is_never_lost(self):
+        copies.save(database(50, 20), dt.datetime(2026, 1, 1, 9))
+        for bad in (b'', b'hello', copies.MAGIC + b'x' * 5000, database(50, 20)[:9000], database(0)):
+            with self.assertRaises(ValueError):
+                copies.save(bad, dt.datetime(2026, 1, 1, 10))
+        self.assertEqual(copies.status()['tasks'], 50)
+        copies.save(database(50, 2), dt.datetime(2026, 1, 1, 11))                 # the journal shrank a lot: both stay
+        self.assertEqual((copies.status()['journal'], copies.count(self.folder / 'before' / '2026-01-01-110000.sqlite3')['journal']), (2, 20))
+        self.assertEqual([p.name for p in self.folder.rglob('.new-*')], [])
+
+    def test_a_copy_can_be_loaded_again(self):
+        copies.save(database(2, 1), dt.datetime(2026, 1, 1))
+        with mock.patch('builtins.print'):
+            copies.main(['2026-01-01'])
+        d = json.loads((self.folder / 'load-2026-01-01.json').read_text())
+        self.assertEqual(([t['id'] for t in d['tasks']], d['tasks'][0]['at'], d['journal'][0]['note']), (['t0', 't1'], '14:00', 'words'))
+
+
 class Redirects(unittest.TestCase):
     def test_a_login_does_not_follow_to_another_server(self):
         seen = []
@@ -272,6 +321,16 @@ class Server(unittest.TestCase):
         self.assertEqual(self.get('/api/mail')[0], 403)
         self.assertEqual(self.get('/api/mail', X_Compass='1', Host='evil.example')[0], 403)
         self.assertEqual(self.get('/api/nothing', X_Compass='1')[0], 404)
+
+    def test_copy_only_from_compass_itself(self):
+        data = database(3)
+        for h in ({}, {'X_Compass': '1', 'Host': 'evil.example'}):
+            self.assertEqual(self.get('/api/copy', 'POST', data, **h)[0], 403)
+            self.assertEqual(self.get('/api/copy', **h)[0], 403)
+        with mock.patch('copies.FOLDER', pathlib.Path(tempfile.mkdtemp())):
+            self.assertEqual(self.get('/api/copy', 'POST', b'nonsense', X_Compass='1')[0], 400)
+            self.assertEqual(json.loads(self.get('/api/copy', 'POST', data, X_Compass='1')[1])['tasks'], 3)
+            self.assertEqual(json.loads(self.get('/api/copy', X_Compass='1')[1])['tasks'], 3)
 
     def test_status_and_model(self):
         with mock.patch('suggest.model', return_value=None):

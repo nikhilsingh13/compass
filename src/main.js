@@ -24,6 +24,7 @@ import { initCalendar, refreshCalendar } from './features/calendar/calendar.js';
 import { initDayPopover, suspendPopover } from './features/calendar/day-popover.js';
 import { initTimer, refreshTimer } from './features/focus/timer.js';
 import { initHelper } from './connectors/helper.js';
+import { initLocalCopy } from './features/local-copy.js';
 import { initPlace } from './connectors/place.js';
 import { initMusic } from './features/focus/music.js';
 
@@ -61,7 +62,7 @@ initTimer(); initMusic(); now.initNow();
 initDayPopover(); initCalendar(); initNavMenu(); initSyncChip(); settings.initSettings();
 render();
 startRouter();
-initSync();
+initLocalCopy(); initSync();
 initPlace(); initHelper();
 
 
