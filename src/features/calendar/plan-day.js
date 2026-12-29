@@ -6,7 +6,7 @@ import { goalPath } from '../../ui/lists.js';
 import { planDay, tasksOn } from '../../core/model.js';
 import { todayStr, shortDate } from '../../core/dates.js';
 import { nameKey } from '../../core/doubles.js';
-import { appointmentsOn } from './appointments.js';
+import { aroundLines } from './layers.js';
 
 const STEP = 30;
 let dlg = null, date = '', shown = STEP;
@@ -28,7 +28,7 @@ export function openPlan(day, at = null) {
   const fresh = button('', () => form.requestSubmit(), 'quiet'), list = el('div', 'picks'), foot = el('div', 'qfoot'), add = button('', () => { planDay([...picked], date, null, at); dlg.close(); }, 'primary'), there = note('');
   x.title = 'Close'; x.setAttribute('aria-label', 'Close'); dlg.setAttribute('aria-label', full); words.setAttribute('aria-label', words.placeholder);
   head.append(el('span', null, full), x); form.append(words); foot.append(add);
-  const fixed = appointmentsOn(day);
+  const fixed = aroundLines(day);
 
   function count() { add.disabled = !picked.size; add.textContent = picked.size ? `Add ${picked.size} to ${name}` : `Add to ${name}`; }
   function draw() {

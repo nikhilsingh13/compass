@@ -103,6 +103,7 @@ def loadable(path):
                            'starred': bool(r['starred']), 'repeat': r['repeat_rule'], 'rank': r['rank'], 'at': r.get('at'), 'minutes': r.get('minutes'), 'remind': r.get('remind'), 'archived': r.get('archived') == 1} for r in rows('tasks')],
                 'days': {r['date']: {'sleep': r['sleep'], 'quality': r['quality']} for r in rows('days')},
                 'journal': [{k: r[k] for k in ('id', 'at', 'date', 'mood', 'note', 'battery', 'topics')} for r in rows('journal')],
+                'workouts': [{'date': r['date'], 'start': r['start'], 'finish': r['finish'], 'name': r['name'], 'kind': r['kind'], 'avg': r['hr_avg'], 'max': r['hr_max']} for r in rows('workouts')] if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'workouts'").fetchone() else [],
                 'sessions': [{k: r[k] for k in ('at', 'date', 'minutes', 'task')} for r in rows('sessions')]}
     finally:
         db.close()

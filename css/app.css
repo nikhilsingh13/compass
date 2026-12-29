@@ -405,3 +405,11 @@ body[data-page="calendar"] .bar-side { display: none; }
 
 /* Finished tasks among the ones you searched for */
 .tasks li.past .t { color: var(--muted); }
+
+/* A workout from the watch, in the calendar */
+.fc .fc-event.sport { cursor: pointer; } #pop .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 8px 0; } #pop .facts dt { color: var(--muted); } #pop .facts dd { margin: 0; }
+
+/* Work, sleep and other long appointments: a soft band behind the hours */
+.fc .fc-bg-event.band { background: color-mix(in srgb, var(--muted) 16%, transparent); opacity: 1; border-radius: 8px; } .fc .fc-timegrid-bg-harness:has(.band) { margin: 0 2px; }
+.fc .fc-bg-event.band .fc-event-title { margin: 4px 8px; font-size: 12px; font-style: normal; color: var(--text); opacity: .8; }
+#pop label { min-height: 40px; }

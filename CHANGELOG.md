@@ -3,6 +3,14 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.9.0
+- Workouts from your watch are in the calendar at the time you really trained. Press one for its length and heart rate. The phone app brings them, sync takes them to your other devices.
+- The same for meditations that an app on your phone writes down.
+- A task like "Tuesday workout" or "Morning meditation 10 min" ticks itself when there was one that day, with the details in its notes. The weekday, the part of the day and the minutes in its name have to fit.
+- Calendar: long appointments such as work or sleep are a soft band behind the rest. A workout during a class you booked is one block with it. Short things at the same time stand side by side.
+- Calendar: "Calendars" shows or hides tasks, workouts and each Google calendar.
+- Data: the workout tile says what it was, when, and your heart rate.
+
 ## 0.8.0
 - Your own database file: when you run Compass on your computer and are signed in, it keeps a real SQLite copy in `~/.local/share/compass` after each sync, with one for each of the last 7 days you used it and one for every month.
 

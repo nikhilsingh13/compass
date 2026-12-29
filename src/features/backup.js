@@ -6,6 +6,7 @@ import { fromDays } from '../db/db.js';
 import { todayStr } from '../core/dates.js';
 import { cleanTopics } from '../core/brief.js';
 import { LONGEST } from './quick-add.js';
+import { withWorkouts } from '../core/workouts.js';
 import { cleanRule } from '../core/repeat.js';
 import { settings, saveSettings } from '../core/settings.js';
 import { LEN, CFG, saveFocusConfig } from './focus/config.js';
@@ -15,8 +16,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const inRange = (v, lo, hi) => (Number.isFinite(Number(v)) && v !== null && v !== '' && Number(v) >= lo && Number(v) <= hi ? Number(v) : null);
 
 export function exportBackup() {
-  const { tasks, directions, goals, days, journal, sessions } = state;
-  const blob = new Blob([JSON.stringify({ app: 'compass', version: 5, tasks, directions, goals, days, journal, sessions, settings, focus: { len: LEN, cfg: CFG } }, null, 2)], { type: 'application/json' });
+  const { tasks, directions, goals, days, journal, sessions, workouts } = state;
+  const blob = new Blob([JSON.stringify({ app: 'compass', version: 5, tasks, directions, goals, days, journal, sessions, workouts, settings, focus: { len: LEN, cfg: CFG } }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `compass-backup-${todayStr()}.json`;
@@ -87,6 +88,7 @@ async function importBackup(file) {
   })));
   state.sessions.push(...newSessions(data.sessions));
   state.journal.push(...newEntries(data));
+  state.workouts = withWorkouts(state.workouts, data.workouts) || state.workouts;
   if (withSettings) restoreSettings(data);
   commit();
 }

@@ -1,5 +1,4 @@
 // Appointments from other calendars (the phone app reads them). Only shown, never stored, synced or changed: { title, day (whole day), start, end } with dates as the calendar wants them.
-import { ymd } from '../../core/dates.js';
 
 let list = [];
 const listeners = [];
@@ -12,10 +11,9 @@ export function fromPhone(items, hidden) {
   return items.filter((a) => a && Number.isFinite(a.from) && Number.isFinite(a.to) && Math.abs(a.from) < 4e12 && Math.abs(a.to) < 4e12 && !hidden.has(a.cal))
     .map((a) => ({ title: String(a.title || 'Busy'), day: !!a.day, start: a.day ? utc(a.from) : new Date(a.from), end: a.day ? utc(Math.max(a.to, a.from + 864e5)) : new Date(Math.max(a.to, a.from)) }));
 }
-export const appointmentEvents = () => list.map((a) => ({ title: a.title, start: a.start, end: a.end, allDay: a.day, editable: false, place: a.day ? -1 : 0, classNames: ['outside'], extendedProps: { outside: true } }));
-
-// The appointments of one day, as lines of text: "10:00 Dentist".
-export function appointmentsOn(date) {
-  return list.filter((a) => (a.day ? a.start <= date && date < a.end : ymd(a.start) <= date && date <= ymd(new Date(Math.max(a.start, a.end - 1)))))
-    .map((a) => (a.day ? a.title : `${ymd(a.start) < date ? '00:00' : a.start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })} ${a.title}`));
-}
+export const appointments = () => list;
+// Which Google calendars there are and which are shown. The phone app fills this in and keeps the choice.
+let calendars = [], choose = () => {};
+export function setCalendars(items, onChoose) { calendars = items; choose = onChoose; }
+export const googleCalendars = () => calendars;
+export const chooseCalendar = (id, on) => choose(id, on);

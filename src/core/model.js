@@ -29,16 +29,22 @@ export function addTask(title, due, goalId) {
   commit();
 }
 // Finishing a repeating task keeps a finished copy (so your history shows it) and moves the task itself to its next date.
-function finishRepeating(t) {
+function finishRepeating(t, day = todayStr()) {
   const now = new Date().toISOString();
   state.tasks.push({ id: newId(), title: t.title, notes: t.notes || '', due: t.due, ...cleanBlock(t), goalId: t.goalId, done: true, completedAt: now,
     starred: !!t.starred, repeat: null, created: now });
   if (t.repeat === 'monthly' && t.due) t.repeat = 'monthly:' + Number(t.due.slice(8));   // older rule: remember the day
-  t.due = nextAfter(t.repeat, t.due, todayStr()) || t.due;
+  t.due = nextAfter(t.repeat, t.due, day) || t.due;
   t.notes = untick(t.notes);                             // next time the list starts fresh
 }
 export function markDone(t, value) {
   if (value && t.repeat) finishRepeating(t); else setDone(t, value);
+  commit();
+}
+// Your watch or phone saw it: finished on that day, with what it saw written under your own notes. Of a repeating task the finished copy gets the words.
+export function finishWith(t, words, at) {
+  if (t.repeat) { finishRepeating(t, ymd(new Date(at))); t = state.tasks.at(-1); } else setDone(t, true);
+  t.notes = [t.notes, words].filter(Boolean).join('\n\n'); t.completedAt = new Date(at).toISOString();
   commit();
 }
 // Your order for today: the lowest rank comes first.

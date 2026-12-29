@@ -3,6 +3,7 @@
 import { el, button, note, input, field } from '../ui/dom.js';
 import { seg } from '../ui/widgets.js';
 import { state } from '../core/state.js';
+import { goodWorkouts, nameOf, timesOf, heartOf, sortOf } from '../core/workouts.js';
 import { activeTasks } from '../core/archive.js';
 import { saveDay } from '../core/model.js';
 import { settings } from '../core/settings.js';
@@ -19,6 +20,7 @@ export const wide = true;
 const SHOWN = [['sleep.hours', 'h'], ['hr.resting', 'bpm'], ['steps', ''], ['kcal', 'kcal'], ['weight.kg', 'kg'], ['body.fat', '%'], ['body.muscle', 'kg'], ['body.age', 'years'], ['workout', 'min'], ['meditation', 'min'],
   ['body.now', '/100'], ['sleep.score', '/100'], ['sleep.deep', 'min'], ['sleep.rem', 'min'], ['sleep.stress', ''], ['spo2', '%'], ['breathing', 'a min'], ['sleep.quality', '/5'], ['mood', '/5']];   // metric, unit
 
+const sessionWords = (sort, date) => goodWorkouts(state.workouts).filter((w) => w.date === date && sortOf(w) === sort).map((w) => `${nameOf(w)}, ${timesOf(w)}${heartOf(w) ? `, heart rate ${heartOf(w)}` : ''}`).join(' · ');
 // A quiet second line that says more about the same thing, instead of more boxes. get(metric) is that day's value, if there is one.
 const MORE = {
   'body.now': (get) => (get('body.battery') != null ? `${get('body.battery')} on waking` : ''),
@@ -31,6 +33,7 @@ const MORE = {
   'body.fat': (get) => [get('body.fatkg') && `${get('body.fatkg')} kg`, get('body.visceral') && `visceral ${get('body.visceral')}`].filter(Boolean).join(', '),
   'body.muscle': (get) => [get('body.water') && `water ${get('body.water')} kg`, get('body.bone') && `bone ${get('body.bone')} kg`].filter(Boolean).join(', '),
   'body.age': (get) => (get('body.kcal') ? `${get('body.kcal').toLocaleString('en')} kcal a day at rest` : ''),
+  workout: (get, date) => sessionWords('workout', date), meditation: (get, date) => sessionWords('meditation', date),
   mood: (get, date) => { const n = state.journal.filter((e) => e.date === date && e.mood != null).length; return (FEELINGS[get('mood') - 1] || '') + (n > 1 ? `, the last of ${n}` : ''); },
 };
 

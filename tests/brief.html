@@ -6,10 +6,36 @@ import { waterGoal, usualMinutes, todayOrder, browseOrder, taskCounts, dayFacts,
 import { markdown, plain } from '../src/core/markdown.js';
 import { newReadings, phoneReadings } from '../src/core/readings.js';
 import { cleanBlock, blockText, isRunning } from '../src/core/blocks.js';
+import { withWorkouts, nextTick, appWords, workoutLine, goodWorkouts } from '../src/core/workouts.js';
 import { doubles, combined, lookAlikes } from '../src/core/doubles.js';
 const out = []; let bad = 0;
 const is = (got, want, name) => { const good = got === want; out.push((good ? 'PASS ' : 'FAIL ') + name + (good ? '' : ` (got ${got}, want ${want})`)); if (!good) bad++; };
 const today = '2026-12-22';
+{ // Workouts: 2026-12-22 is a Tuesday
+  const t0 = +new Date('2026-12-22T09:10'), W = (o = {}) => ({ date: '2026-12-22', start: t0, finish: t0 + 71 * 6e4, name: '', kind: 45, avg: 121, max: 158, ...o });
+  const task = (title, due = null, o = {}) => ({ title, due, done: false, ...o }), tick = (l, w, used = [], apps = []) => nextTick(l, w, '2026-12-20', new Set(used), apps), hit = (...l) => tick(l, [W()])?.task.title ?? 'none';
+  is(hit(task('Tuesday workout')), 'Tuesday workout', 'a workout finishes the task of its weekday, also without a date');
+  is(hit(task('Workout - Tue', '2026-12-22'), task('Tuesday workout')), 'Workout - Tue', 'the one planned on that day comes first');
+  is(hit(task('Gym', '2026-12-22')) + hit(task('Morning work-out', '2026-12-22')) + hit(task('Strength training', '2026-12-22')), 'GymMorning work-outStrength training', 'other words for it');
+  is([['Tuesday workout', '2026-12-29'], ['Wednesday workout'], ['Workout'], ['Gym', '2026-12-23'], ['Buy gym shoes', '2026-12-22'], ['Cancel gym membership', '2026-12-22'], ['Tuesday meeting', '2026-12-22'], ['Monday or Tuesday workout', '2026-12-22'], ['Security training notes', '2026-12-22']].map((a) => hit(task(...a))).join(), 'none,none,none,none,none,none,none,none,none', 'and what it must leave alone');
+  is(hit(task('Tuesday workout', '2026-12-22', { done: true })), 'none', 'a finished task stays as it is');
+  is(tick([task('Gym', '2026-12-22')], [W({ kind: 53 }), W({ finish: t0 + 5 * 6e4 }), W({ date: '2026-12-21' })]), null, 'a walk or five minutes is no workout');
+  const at = (h, min, o = {}) => { const s = +new Date(`2026-12-22T${h}:00`); return W({ start: s, finish: s + min * 6e4, kind: 100, avg: null, max: null, ...o }); }, D = '2026-12-22', calm = (title, w, o = {}, apps = []) => !!tick([task(title, D, o)], w, [], apps);
+  is([calm('Meditation', [at('07', 12)]), calm('Morning meditation', [at('07', 12)]), calm('Meditate 10 min', [at('07', 12)]), calm('Meditation 20 minutes', [at('07', 12), at('19', 12)]), calm('Tuesday meditation', [at('07', 12)])].join(), 'true,true,true,true,true', 'a meditation finishes its task');
+  is([calm('Evening meditation', [at('07', 12)]), calm('Meditation 20 min', [at('07', 12)]), calm('Meditation', [at('07', 2)]), calm('Meditation', [W()]), calm('Workout', [at('07', 40)]), calm('Read about meditation', [at('07', 12)]), calm('Buy a meditation cushion', [at('07', 12)])].join(), 'false,false,false,false,false,false,false', 'but not another time, too short, another sort or another task');
+  is([calm('Calmly', [at('07', 12)], {}, appWords(['org.example.calmly'])), calm('Calmly', [at('07', 12)]), calm('Download Calmly', [at('07', 12)], {}, ['calmly'])].join(), 'true,false,false', 'a task may be called after the app');
+  is([calm('Yoga', [W({ kind: 57 })]), calm('Yoga', [W()]), calm('Kids yoga', [W({ kind: 57 })])].join(), 'true,false,false', 'or after the kind of workout');
+  is([task('Meditation', '2026-12-20', { repeat: 'daily' }), task('Meditation', '2026-12-20'), task('Gym', '2026-12-20', { repeat: 'weekly:0' }), task('Meditation', '2026-12-23', { repeat: 'daily' })].map((t) => !!tick([t], [W(), at('07', 12)])).join(), 'true,false,false,false', 'a daily task still open from before counts, others keep their day');
+  const both2 = [task('Morning meditation', D), task('Evening meditation', D)]; is(tick(both2, [at('07', 12), at('19', 12)], [D + ' meditation morning']).task.title, 'Evening meditation', 'morning and evening each have their turn');
+  is(tick([task('Meditation', D)], [at('07', 12)], [D + ' meditation']), null, 'once a day only, so a tick taken away stays away');
+  is(withWorkouts(withWorkouts([], [W()]), [at('09', 30)]).length, 2, 'a meditation never replaces a workout');
+  const one = withWorkouts([], [W()]); is(workoutLine(one[0]), 'Strength, 09:10 to 10:21, 71 min, heart rate average 121, highest 158', 'a workout in words');
+  is(withWorkouts(one, [W()]), null, 'the same workout again changes nothing');
+  is(withWorkouts(one, [W({ avg: null, max: null })]), null, 'a known heart rate is kept');
+  is(withWorkouts(one, [W({ start: t0 + 6e4 })]).length, 1, 'a corrected start replaces it');
+  const both = [W(), W({ start: t0 + 6e5 })]; is(withWorkouts(withWorkouts([], both), both), null, 'two at the same time both stay');
+  is(goodWorkouts([null, {}, W({ start: 'x' }), W({ finish: 1 }), W({ date: 5 }), W({ finish: t0 + 9e9 })]).length + (withWorkouts([], 'x') === null ? 0 : 9), 0, 'damaged ones are left out');
+}
 const S = (task, date, minutes) => ({ task, date, minutes });
 const T = (id, extra = {}) => ({ id, title: id, done: false, due: today, created: '2026-01-01', ...extra });
 const order = (...tasks) => todayOrder(tasks, today).map((t) => t.id).join(' ');
