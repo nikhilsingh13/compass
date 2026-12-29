@@ -158,6 +158,9 @@ await click($('.verse .icon')); if (!$('.verse .icon.on')) log.push('!! the vers
   await click(box('Read ten books')); await click(icon('Delete goal')); if (title() !== 'Study' || box('Read ten books')) log.push('!! goal not deleted');
   await click(icon('Delete direction')); if (title() || box('Study')) log.push('!! direction not deleted'); snap('goals: back at the top', '#view-tasks');
   await type('#view-tasks input.search', 'loose'); if (!$('#view-tasks li') || $('#view-tasks .tile.goal')) log.push('!! searching does not show the list'); await type('#view-tasks input.search', '');
+  { const t = $('#view-tasks form input'); t.value = 'Zebra crossing'; await submit('#view-tasks form'); await type('#view-tasks input.search', 'zebra'); const li = () => $('#view-tasks .tasks li');
+    await click(li().querySelector('input[type=checkbox]')); if (!li() || !li().classList.contains('past') || !/0 open · 1 finished/.test($('#view-tasks').textContent)) log.push('!! searching does not find a finished task'); if (!$('#view-tasks select').hidden) log.push('!! the menu still shows while searching');
+    await click(li().querySelector('input[type=checkbox]')); if (li().classList.contains('past')) log.push('!! the task does not open again'); await click(li().querySelector('.t')); await click('#e-delete'); await type('#view-tasks input.search', ''); }
   if (!$('#view-tasks .tile.goal')) log.push('!! clearing the search does not bring the goals back'); await click('[data-view=list]');
 
   await go('tasks'); snap('tasks', '#view-tasks');

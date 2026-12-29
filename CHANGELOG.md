@@ -3,6 +3,10 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.7.2
+- Search looks through all your tasks: open ones first, then finished ones.
+- Find repeats only suggests open tasks. Finished ones are your history.
+
 ## 0.7.1
 - Archive a direction, a goal or a task: it stays, with everything in it, but no longer shows. The archive is at the bottom of Tasks, where you can look inside or bring it back.
 - Sync: what an older version does not know is no longer wiped by it.

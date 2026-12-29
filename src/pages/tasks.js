@@ -5,7 +5,7 @@ import { pager, row, starFirst } from '../ui/lists.js';
 import { state } from '../core/state.js';
 import { activeTasks } from '../core/archive.js';
 import { addTask, moveTask } from '../core/model.js';
-import { todayStr, ymd, lastDays } from '../core/dates.js';
+import { todayStr, ymd, lastDays, shortDate } from '../core/dates.js';
 import { taskCounts, finishedPerDay } from '../core/brief.js';
 import { spark } from '../features/conditions.js';
 import { openTidy, doublesLeft } from '../features/tidy.js';
@@ -39,16 +39,18 @@ export function render(root) {
 
   function list() {
     const needle = query.trim().toLowerCase();
-    const found = activeTasks().filter((t) => matches[filter](t) && t.title.toLowerCase().includes(needle))
-      .sort((a, b) => starFirst(a, b) || (a.due || '9999').localeCompare(b.due || '9999'));
-    body.append(note(`${found.length} task(s)`), pager(found, 10, (t) => {
+    const found = activeTasks().filter((t) => (needle ? t.title.toLowerCase().includes(needle) : matches[filter](t)))      // searching looks through everything, also what is finished
+      .sort((a, b) => (needle ? a.done - b.done : 0) || starFirst(a, b) || (a.due || '9999').localeCompare(b.due || '9999'));
+    const finished = found.filter((t) => t.done).length;
+    body.append(note(needle ? `${(found.length - finished).toLocaleString('en')} open · ${finished.toLocaleString('en')} finished` : `${found.length} task(s)`), pager(found, 10, (t) => {
       const li = row(t, true);
+      if (needle && t.done) { li.classList.add('past'); if (t.completedAt && !t.due) li.append(el('span', 'd', `done ${shortDate(ymd(new Date(t.completedAt)))}`)); }
       if (!t.done && !t.due) li.append(button('Today', () => moveTask(t, today)));
       return li;
     }));
   }
   function draw() {
-    body.replaceChildren(); select.hidden = !asList();
+    body.replaceChildren(); select.hidden = !asList() || !!query.trim();
     modes.forEach((b) => { const on = b.dataset.view === (asList() ? 'list' : 'goals'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     if (asList() || atTop()) body.append(addForm('all-add', 'Add a task, press Enter', (v) => addTask(v)));
     if (asList()) list(); else drawGoals(body);

@@ -1,4 +1,4 @@
-// "Find repeats": the tasks you have more than once, with a choice for each. Nothing is removed before you press, and it can be undone while the window is open.
+// "Find repeats": the open tasks you have more than once, with a choice for each. Nothing is removed before you press, and it can be undone while the window is open.
 import { el, button, note } from '../ui/dom.js';
 import { activeTasks } from '../core/archive.js';
 import { goalPath } from '../ui/lists.js';
@@ -11,9 +11,10 @@ import { exportBackup } from './backup.js';
 const KEY = 'compass.leave', STEP = 15;                // KEY: the groups you chose to leave, on this device
 let dlg = null, undo = [], shown = STEP, said = '', alikeToo = false;
 
+const open = () => activeTasks().filter((t) => !t.done);      // finished tasks are your history: nothing to tidy there
 const left = () => new Set(readJSON(KEY, []));
 const facts = (t) => [t.done && 'finished', t.due && shortDate(t.due), goalPath(t), t.repeat && 'repeats', t.starred && '★', t.notes && 'has notes'].filter(Boolean).join(' · ') || 'no date, no goal';
-export const doublesLeft = () => { const l = left(); return doubles(activeTasks()).filter((g) => !l.has(g.key)); };
+export const doublesLeft = () => { const l = left(); return doubles(open()).filter((g) => !l.has(g.key)); };
 const copies = (groups) => groups.reduce((n, g) => n + g.tasks.length - 1, 0);
 
 function merge(lists, text) { undo.push({ text, back: mergeTasks(lists.map((l) => l.map((t) => t.id))) }); said = text; draw(); }
@@ -38,7 +39,7 @@ function card(g, exact) {
 }
 
 function draw() {
-  const l = left(), groups = doublesLeft(), sure = groups.filter((g) => !g.differ.length), alike = alikeToo ? lookAlikes(activeTasks()).filter((g) => !l.has(g.key)) : [];
+  const l = left(), groups = doublesLeft(), sure = groups.filter((g) => !g.differ.length), alike = alikeToo ? lookAlikes(open()).filter((g) => !l.has(g.key)) : [];
   const head = el('div', 'qhead'), body = el('div', 'dbls'), at = dlg.querySelector('.dbls')?.scrollTop || 0, x = button('✕', () => dlg.close(), 'icon qclose');
   x.title = 'Close'; x.setAttribute('aria-label', 'Close'); head.append(el('span', null, 'Repeated tasks'), x);
   if (undo.length) { const u = el('div', 'undo'); u.append(el('span', null, said || undo.at(-1).text), button('Undo', () => { undo.pop().back(); said = 'Put back.'; draw(); })); body.append(u); }
@@ -52,7 +53,7 @@ function draw() {
     }));
     body.append(top); groups.slice(0, shown).forEach((g) => body.append(card(g, true)));
     if (groups.length > shown) body.append(button(`Show ${Math.min(STEP, groups.length - shown)} more`, () => { shown += STEP; draw(); }));
-  } else body.append(note('No task is there twice.'));
+  } else body.append(note('No open task is there twice.'));
   if (!alikeToo) body.append(button('Also look for similar names', () => { alikeToo = true; draw(); }, 'quiet'));
   else {
     body.append(el('h3', null, 'These only look alike'));
