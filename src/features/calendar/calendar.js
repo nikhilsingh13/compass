@@ -2,25 +2,27 @@
 import { $ } from '../../ui/dom.js';
 import { state } from '../../core/state.js';
 import { activeTasks } from '../../core/archive.js';
-import { byId, moveBlock } from '../../core/model.js';
+import { byId, moveBlock, saveOwn } from '../../core/model.js';
 import { LENGTH, toMinutes } from '../../core/blocks.js';
 import { ymd, todayStr } from '../../core/dates.js';
 import { todayOrder } from '../../core/brief.js';
 import { onNavigate } from '../../core/router.js';
 import { openEdit } from '../../ui/edit-dialog.js';
 import { openPlan } from './plan-day.js';
+import { openBlock } from './block-form.js';
 import { onAppointments } from './appointments.js';
-import { aroundEvents, bookedFor, layersPanel, shows, SPORT } from './layers.js';
+import { aroundEvents, bookedFor, layersPanel, SPORT, OWN } from './layers.js';
+import { budgetEvent, showBudget, BUDGET } from './budget.js';
 import { updateBadges, showPop, hidePop, showWorkout, showPanel } from './day-popover.js';
 
-let calendar, shown = 0, hours = false;
+let calendar, shown = 0, view = '';
 const hasHours = () => !!calendar && calendar.view.type.startsWith('timeGrid');      // only there can work or sleep lie behind the rest
 
 // Blocks always show. Of the tasks for the whole day only the first few do, in the order of Today, then "17 more".
 const MORE = 'more ', unfolded = new Set(), few = () => (innerHeight < 500 && innerWidth > 800 ? 2 : 3);      // a phone held sideways has little height
 function events() {
   const FEW = few(), out = [], days = new Map(), base = (t) => ({ id: t.id, title: t.title, classNames: t.done ? ['done'] : [] });
-  if (shows('tasks')) activeTasks().forEach((t) => {
+  activeTasks().forEach((t) => {
     if (!t.due) return;
     if (t.at) out.push({ ...base(t), start: `${t.due}T${t.at}`, end: until(t), allDay: false, place: 0 });
     else if (days.has(t.due)) days.get(t.due).push(t); else days.set(t.due, [t]);
@@ -32,6 +34,9 @@ function events() {
   });
   return out;
 }
+// Month, Week, Day, List: the soft pill behind them glides to the one you press (the gliding itself is in the CSS).
+const VIEWS = ['dayGridMonth', 'timeGridWeek', 'timeGridDay', 'listWeek'];
+function slide() { $('calendar').querySelector(`.fc-${VIEWS[0]}-button`)?.parentElement.style.setProperty('--at', VIEWS.indexOf(calendar.view.type)); }
 // The list opens at today: the days before it are above, up to Monday, and the rest of the week is below.
 function toToday() {
   const day = $('calendar').querySelector(`.fc-list-day[data-date="${todayStr()}"]`), box = day?.closest('.fc-scroller'), table = day?.closest('table');
@@ -49,9 +54,12 @@ function more(day, anchor) {
 }
 function until(t) { const d = new Date(t.due + 'T00:00'); d.setMinutes(toMinutes(t.at) + (t.minutes || LENGTH)); return d; }
 const clock = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+// A band covers hours you may still want to use: only its name opens it, the rest of it is an empty hour.
+const onName = (e) => !!e?.target.closest?.('.band.mine .fc-event-title');
 // After dragging or stretching. Dropped on the whole-day line, a block loses its time.
 function moved(info) {
-  const t = byId(info.event.id), { start, end, allDay } = info.event;
+  const t = byId(info.event.id), { start, end, allDay, id } = info.event, own = id.startsWith(OWN) && state.blocks.find((b) => b.id === id.slice(15));
+  if (own && start && !allDay) return saveOwn({ date: ymd(start), at: clock(start), minutes: end ? Math.round((end - start) / 60000) : own.minutes }, own);
   if (!t || !start) return info.revert();
   moveBlock(t, ymd(start), allDay ? null : clock(start), end && !allDay ? Math.round((end - start) / 60000) : null);
 }
@@ -73,24 +81,25 @@ export function initCalendar() {
     eventOrder: 'place,start,-duration,allDay,nr,title',      // blocks by the clock, then the tasks of the day, what is finished, and + Add
     scrollTime: `${String(Math.max(0, new Date().getHours() - 1)).padStart(2, '0')}:00`, defaultTimedEventDuration: { minutes: LENGTH }, snapDuration: { minutes: 15 }, eventTimeFormat: CLOCK, slotLabelFormat: CLOCK, allDayText: '',
     views: { timeGridWeek: { displayEventTime: false }, timeGridDay: { displayEventTime: false, dayHeaders: false, titleFormat: { weekday: narrow ? 'short' : 'long', day: 'numeric', month: narrow ? 'short' : 'long' } }, ...(narrow ? { listWeek: { titleFormat: { month: 'short', day: 'numeric' } }, timeGridWeek: { displayEventTime: false, titleFormat: { month: 'short', day: 'numeric' } }, dayGridMonth: { titleFormat: { month: 'short', year: 'numeric' } } } : {}) },      // in the week the hours stand on the left
-    headerToolbar: { left: 'prev,next today layers', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek' },
+    headerToolbar: { left: 'prev,next today layers', center: 'title', right: VIEWS.join() },
     buttonText: { dayGridMonth: 'Month', timeGridWeek: 'Week', timeGridDay: 'Day', listWeek: 'List', today: 'Today' },
     windowResize: () => { if (shown !== few()) { shown = few(); refreshCalendar(); } },
     // FullCalendar hands this function a callback and waits for it to be called.
-    events: (info, ok) => { ok([...events(), ...aroundEvents(hasHours()), ...adders(info.start, info.end)]); setTimeout(updateBadges, 0); },
-    datesSet: () => { setTimeout(toToday, 0); if (hours !== hasHours()) { hours = hasHours(); setTimeout(refreshCalendar, 0); } setTimeout(updateBadges, 0); },
+    events: (info, ok) => { ok([...(calendar?.view.type === 'timeGridDay' ? budgetEvent(ymd(info.start)) : []), ...events(), ...aroundEvents(info.start, info.end, hasHours()), ...adders(info.start, info.end)]); setTimeout(updateBadges, 0); },
+    datesSet: () => { slide(); setTimeout(toToday, 0); if (view !== calendar.view.type) { view = calendar.view.type; setTimeout(refreshCalendar, 0); } setTimeout(updateBadges, 0); },
     customButtons: { layers: { text: 'Calendars', click: (e, b) => showPanel(b, layersPanel(refreshCalendar)) } },
     // Clicking a day opens its panel (the count badge does the same by itself).
     dateClick: (info) => {
       if (info.jsEvent && info.jsEvent.target.closest && info.jsEvent.target.closest('.badge')) return;
-      if (!info.allDay) return openPlan(ymd(info.date), clock(info.date));                     // a free hour in the week: what goes here?
+      if (!info.allDay) return onName(info.jsEvent) || openBlock(ymd(info.date), clock(info.date));                     // an empty hour: what goes here?
       showPop(info.dayEl, info.dateStr, true);
     },
-    eventClick: (info) => { const id = info.event.id; if (info.event.extendedProps.outside) return; if (id.startsWith(SPORT)) { const w = state.workouts.find((x) => SPORT + x.id === id); if (w) showWorkout(info.el, w, bookedFor(w)); return; } if (id.startsWith(MORE)) more(id.slice(MORE.length), info.el); else if (id.startsWith(PLAN)) openPlan(id.slice(PLAN.length)); else openEdit(id); },
+    eventClick: (info) => { const id = info.event.id; if (id.startsWith(BUDGET)) return showBudget(info.el, id.slice(BUDGET.length)); if (id.startsWith(OWN)) { if (info.event.display !== 'background' || onName(info.jsEvent)) openBlock(id.slice(4, 14), null, id.slice(15)); return; } if (info.event.extendedProps.outside) return; if (id.startsWith(SPORT)) { const w = state.workouts.find((x) => SPORT + x.id === id); if (w) showWorkout(info.el, w, bookedFor(w)); return; } if (id.startsWith(MORE)) more(id.slice(MORE.length), info.el); else if (id.startsWith(PLAN)) openPlan(id.slice(PLAN.length)); else openEdit(id); },
     eventDrop: moved, eventResize: moved,
   });
-  shown = few(); calendar.render();
+  shown = few(); calendar.render(); slide();
   onAppointments(refreshCalendar);
+  setInterval(() => { if (view === 'timeGridDay' && !document.hidden) refreshCalendar(); }, 5 * 60000);      // the time left today gets less
   onNavigate((page) => {
     hidePop(); if (page !== 'calendar') unfolded.clear();
     if (page === 'calendar') setTimeout(() => { calendar.updateSize(); updateBadges(); toToday(); }, 0);

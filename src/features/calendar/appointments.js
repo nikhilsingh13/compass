@@ -16,7 +16,8 @@ export function fromPhone(items, hidden) {
 export const appointments = () => list;
 // Which Google calendars there are and which are shown. The phone app fills this in and keeps the choice.
 let calendars = [], choose = () => {};
-export function setCalendars(items, onChoose) { calendars = items; choose = onChoose; }
+// all: their appointments, also the hidden ones. The fullest calendar comes first.
+export function setCalendars(items, onChoose, all = []) { const n = new Map(); all.forEach((a) => a && n.set(a.cal, (n.get(a.cal) || 0) + 1)); calendars = items.map((c) => ({ ...c, n: n.get(c.id) || 0 })).sort((a, b) => b.n - a.n); choose = onChoose; }
 export const googleCalendars = () => calendars;
 export const chooseCalendar = (id, on) => choose(id, on);
 
@@ -40,7 +41,7 @@ function showShared() {
   const names = (Array.isArray(got.calendars) ? got.calendars : []).filter((c) => c && Number.isFinite(c.id)), items = Array.isArray(got.list) ? got.list : [];
   const draw = () => {
     const hidden = new Set(readJSON(HIDDEN, []));
-    setCalendars(names.map((c) => ({ id: c.id, name: String(c.name || 'Calendar').slice(0, 80), on: !hidden.has(c.id) })), (id, on) => { on ? hidden.delete(id) : hidden.add(id); writeJSON(HIDDEN, [...hidden]); draw(); });
+    setCalendars(names.map((c) => ({ id: c.id, name: String(c.name || 'Calendar').slice(0, 80), on: !hidden.has(c.id) })), (id, on) => { on ? hidden.delete(id) : hidden.add(id); writeJSON(HIDDEN, [...hidden]); draw(); }, items);
     setAppointments(fromPhone(items, hidden));
   };
   draw();

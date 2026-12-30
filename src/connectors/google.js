@@ -35,7 +35,7 @@ function pane(p) {
     return;
   }
 
-  p.append(el('p', null, (STATE_LABEL[st] || st) + (sync.lastSync() && st === 'ok' ? ' · last ' + new Date(sync.lastSync()).toLocaleTimeString() : '')));
+  p.append(el('p', null, (STATE_LABEL[st] || st) + (sync.lastSync() && st === 'ok' ? ' · last ' + new Date(sync.lastSync()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '')));
   if (sync.getMessage()) p.append(note(sync.getMessage()));
   const controls = el('div', 'controls');
   controls.append(

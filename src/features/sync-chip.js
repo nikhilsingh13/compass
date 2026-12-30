@@ -11,7 +11,7 @@ function draw() {
   chip.hidden = st === 'off';
   chip.className = 'chip ' + (COLOUR[st] ?? 'warn');
   chip.textContent = TEXT[st] || '';
-  chip.title = getMessage() || (lastSync() ? 'Last synced ' + new Date(lastSync()).toLocaleString() : '');
+  chip.title = getMessage() || (lastSync() ? 'Last synced ' + new Date(lastSync()).toLocaleString([], { hour12: false }) : '');
 }
 
 export function initSyncChip() {

@@ -1,5 +1,6 @@
 // The "edit a task" pop-up. The HTML for it is in index.html; this file fills it and handles its buttons.
 import { $ } from './dom.js';
+import { clockBox } from './clock.js';
 import { activeGoals, activeDirections, setArchived } from '../core/archive.js';
 import { byId, goalById, directionById, createGoal, updateTask, deleteTask, setNotes } from '../core/model.js';
 import { markdown, tick } from '../core/markdown.js';
@@ -73,7 +74,7 @@ export function openEdit(id) {
   const t = byId(id); if (!t) return;
   editingId = id;
   $('e-title').value = t.title; $('e-due').value = t.due || ''; fillBlock(t);
-  $('e-notes').value = t.notes || ''; $('e-done').checked = t.done;
+  $('e-notes').value = t.notes || ''; $('e-done').checked = t.done; $('e-anchor').checked = !!t.anchor;
   fillGoals($('e-goal'), t.goalId || ''); fillRepeat(t.repeat); $('e-archive').textContent = t.archived ? 'Bring back' : 'Archive'; showNotes(!!(t.notes || '').trim());
   dlg.showModal();
 }
@@ -100,7 +101,7 @@ export function askNewGoal(sel) {
 
 export function initEditDialog() {
   $('e-repeat').onchange = () => { $('e-every').hidden = $('e-repeat').value !== 'every'; };
-  $('e-at').onchange = showBlock;
+  clockBox($('e-at')).onchange = showBlock;
   $('e-due').onchange = () => { if (!$('e-due').value) { $('e-at').value = ''; showBlock(); } };
   $('e-goal').onchange = () => askNewGoal($('e-goal'));
   $('e-write').onclick = () => { const read = $('e-read').hidden; showNotes(read); if (!read) $('e-notes').focus(); };
@@ -131,7 +132,7 @@ export function initEditDialog() {
     const t = byId(editingId); if (!t) return;
     const goal = $('e-goal').value;
     updateTask(t, {
-      title: $('e-title').value, due: $('e-due').value, notes: $('e-notes').value, done: $('e-done').checked,
+      title: $('e-title').value, due: $('e-due').value, notes: $('e-notes').value, done: $('e-done').checked, anchor: $('e-anchor').checked,
       at: $('e-at').value || null, minutes: Number($('e-minutes').value), remind: $('e-remind').checked ? BEFORE : null,
       goalId: goal !== '__new' ? goal : null, repeat: repeatFromForm(),
     });

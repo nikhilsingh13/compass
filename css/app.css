@@ -412,4 +412,30 @@ body[data-page="calendar"] .bar-side { display: none; }
 /* Work, sleep and other long appointments: a soft band behind the hours */
 .fc .fc-bg-event.band { background: color-mix(in srgb, var(--muted) 16%, transparent); opacity: 1; border-radius: 8px; } .fc .fc-timegrid-bg-harness:has(.band) { margin: 0 2px; }
 .fc .fc-bg-event.band .fc-event-title { margin: 4px 8px; font-size: 12px; font-style: normal; color: var(--text); opacity: .8; }
-#pop label { min-height: 40px; }
+#pop label { min-height: 40px; overflow-wrap: anywhere; line-height: 1.25; }
+
+/* Your own blocks of time, and the small form for them */
+.fc .fc-event.mine:not(.band, .fc-list-event) { border-style: solid; cursor: pointer; } .fc .mine.fc-list-event { cursor: pointer; } .fc .band.mine .fc-event-title { display: inline-block; padding: 4px 8px; margin: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+#block input:not([type=checkbox]) { width: 100%; margin: 0; font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; }
+#block .when2 { margin-top: 12px; } #block .when2 .field { flex: 1; min-width: 0; margin: 0; } #block p { margin: 6px 0; } #block p:empty { display: none; } #block .check { margin: 14px 0 0; color: var(--text); }
+.weekdays { display: flex; gap: 6px; } .weekdays button { flex: 1; min-width: 0; min-height: 40px; padding: 0; border-radius: 12px; color: var(--muted); } #block .weekdays button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+
+/* Month, Week, Day, List: one soft bar, and a pill that glides with a little give at the end */
+.fc .fc-button-group:has(> .fc-dayGridMonth-button) { position: relative; overflow: hidden; isolation: isolate; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
+.fc .fc-button-group:has(> .fc-dayGridMonth-button)::before { content: ''; position: absolute; z-index: -1; inset: 3px auto 3px 3px; width: calc((100% - 6px) / 4); border-radius: 999px; background: var(--accent); transform: translateX(calc(var(--at, 0) * 100%)); transition: transform .5s cubic-bezier(.3, 1.35, .45, 1); }
+.fc .fc-button-group:has(> .fc-dayGridMonth-button) > .fc-button.fc-button-primary { margin: 0; border: 0; border-radius: 999px; background: none; box-shadow: none; transition: color .3s; } .fc .fc-button-group:has(> .fc-dayGridMonth-button) > .fc-button:focus-visible { outline: 2px solid var(--muted); outline-offset: -3px; }
+@media (max-width: 800px) { .fc .fc-toolbar .fc-button-group:has(> .fc-dayGridMonth-button) > .fc-button { min-height: 36px; } }
+@media (prefers-reduced-motion: reduce) { .fc .fc-button-group::before { transition: none !important; } }
+
+/* Two wheels to slide a time */
+#clock { width: min(300px, calc(100vw - 32px)); } .wheels { position: relative; isolation: isolate; display: flex; justify-content: center; align-items: center; gap: 10px; font-size: 24px; font-variant-numeric: tabular-nums; } .wheels::before { content: ''; position: absolute; z-index: -1; inset: 88px 0; border-radius: 14px; background: var(--line); }
+.wheel { width: 92px; height: 220px; padding: 88px 0; box-sizing: border-box; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; border-radius: 14px; mask-image: linear-gradient(transparent, #000 40%, #000 60%, transparent); } .wheel::-webkit-scrollbar { display: none; }
+.wheel div { height: 44px; line-height: 44px; text-align: center; scroll-snap-align: center; color: var(--muted); cursor: pointer; } .wheel .on { color: var(--text); font-weight: 600; } .wheel:focus-visible { outline: 2px solid var(--accent); }
+#pop label + h4 { margin-top: 14px; }
+
+/* The time budget: one line on top of a day, and what the day holds */
+.fc .budget .fc-event-title { color: var(--text); } .holds { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(50vh, 360px); overflow-y: auto; } .holds li { display: flex; align-items: center; gap: 8px; min-height: 40px; border-top: 1px solid var(--line); }
+.holds .name { flex: 1; min-width: 0; padding: 6px 0; border: 0; background: none; color: var(--text); text-align: left; overflow-wrap: anywhere; } .holds small { flex: none; color: var(--muted); } .holds li > button:not(.name) { flex: none; min-height: 32px; padding: 0 10px; font-size: 13px; }
+#pop.tall { max-height: min(70dvh, 640px); } #pop details { margin-top: 6px; } #pop summary { min-height: 40px; line-height: 40px; color: var(--muted); font-size: 13px; cursor: pointer; }
+/* In the week and the day the red line says enough: no shade behind today */
+.fc .fc-timegrid .fc-day-today { background: none; }

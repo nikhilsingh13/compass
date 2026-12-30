@@ -7,10 +7,37 @@ import { markdown, plain } from '../src/core/markdown.js';
 import { newReadings, phoneReadings } from '../src/core/readings.js';
 import { cleanBlock, blockText, isRunning } from '../src/core/blocks.js';
 import { withWorkouts, nextTick, appWords, workoutLine, goodWorkouts } from '../src/core/workouts.js';
+import { cleanOwn, occurrences, between, endOf } from '../src/core/own-blocks.js';
+import { dayBudget, budgetLine, lengthOf } from '../src/core/budget.js';
 import { doubles, combined, lookAlikes } from '../src/core/doubles.js';
 const out = []; let bad = 0;
 const is = (got, want, name) => { const good = got === want; out.push((good ? 'PASS ' : 'FAIL ') + name + (good ? '' : ` (got ${got}, want ${want})`)); if (!good) bad++; };
 const today = '2026-12-22';
+{ // The time budget
+  const at = (h, d = '23') => new Date(`2026-12-${d}T${h}:00`), K = (o) => ({ title: 'x', due: '2026-12-23', done: false, ...o }), sleep = [[at('22:00', '22'), at('06:00')], [at('22:00'), at('06:00', '24')]], work = [at('09:00'), at('17:00')];
+  const b = (tasks, busy, now = at('12:00', '22')) => { const r = dayBudget(tasks, busy, '2026-12-23', now); return r && r.free + '/' + r.planned; };
+  is(b([K(), K({ title: 'Read 10 min' })], [...sleep, work]), '480/40', 'what is left after sleep and work, and what is planned');
+  is(b([], [work]), '480/0', 'without sleep in the calendar the night still is not free');
+  is(b([], [...sleep, work, [at('16:00'), at('18:00')], [at('10:00'), at('11:00')]]), '420/0', 'overlaps count once');
+  is(b([], [...sleep, work], at('20:30')), '90/0', 'today counts from now');
+  is(b([], sleep, at('08:00', '24')), null, 'a day that is over has none');
+  is(b([K({ at: '10:00', minutes: 60 }), K({ at: '16:30', minutes: 60 })], [...sleep, work]), '480/30', 'a block during work takes no free time');
+  is(b([K({ at: '18:00', minutes: 45 })], [...sleep, work], at('20:00')), '120/45', 'a block you missed still has to be done');
+  is(b([K({ done: true }), K({ due: '2026-12-24' })], sleep), '960/0', 'only open tasks of that day');
+  is([K({ title: 'Run 1.5 h' }), K({ title: 'Call 5 minutes' }), K({ title: 'Buy 3 hammers' }), K({ title: 'Year 2027' }), K({ at: '10:00', minutes: 20, title: '90 min' })].map(lengthOf).join(), '90,5,30,30,20', 'how long a task takes');
+  is([[200, 120], [200, 0], [30, 90], [0, 30], [100, 103]].map(([free, planned]) => budgetLine({ free, planned })).join(' | '), '3 h 20 min free · 2 h planned | 3 h 20 min free | 30 min free · 1 h more planned than fits | 0 min free · 30 min more planned than fits | 1 h 40 min free · 1 h 45 min planned', 'in words');
+}
+{ // Your own blocks: 2026-12-21 is a Monday
+  const B = (o = {}) => ({ id: 'b', name: 'Work', date: '2026-12-21', at: '09:00', minutes: 480, days: '', skip: '', ...o }), when = (b, from, to) => occurrences([b], new Date(from + 'T00:00'), new Date(to + 'T00:00')).map((o) => o.date.slice(8) + ' ' + o.start.getHours() + '-' + o.end.getHours()).join(', ');
+  is(when(B(), '2026-12-21', '2026-12-28'), '21 9-17', 'a block for one day');
+  is(when(B({ days: '1,2,3,4,5' }), '2026-12-21', '2026-12-28'), '21 9-17, 22 9-17, 23 9-17, 24 9-17, 25 9-17', 'Monday to Friday');
+  is(when(B({ days: '1,2,3,4,5', skip: '2026-12-24,2026-12-25' }), '2026-12-14', '2026-12-28'), '21 9-17, 22 9-17, 23 9-17', 'not before its first day, and not on days left out');
+  is(when(B({ at: '22:00', days: '0,1,2,3,4,5,6' }), '2026-12-23', '2026-12-24'), '22 22-6, 23 22-6', 'sleep belongs to both days');
+  is(when(B({ at: '22:00', minutes: 120 }), '2026-12-22', '2026-12-23'), '', 'ending at midnight is not the next day');
+  is([between('09:00', '17:00'), between('22:00', '06:00'), between('10:00', '10:00'), endOf(B({ at: '22:00' }))].join(), '480,480,1440,06:00', 'from and to');
+  is([null, {}, B({ at: '25:00' }), B({ name: ' ' }), B({ name: 5 }), B({ minutes: 9999 }), B({ minutes: '60' }), B({ date: '2026-13-01' }), B({ id: '' })].map(cleanOwn).filter(Boolean).length, 0, 'damaged blocks are left out');
+  is(cleanOwn(B({ days: '7,1,x,1,0', skip: 'x,2026-12-24' })).days + ' ' + cleanOwn(B({ skip: 'x,2026-12-24' })).skip, '0,1 2026-12-24', 'and odd days are cleaned');
+}
 { // Workouts: 2026-12-22 is a Tuesday
   const t0 = +new Date('2026-12-22T09:10'), W = (o = {}) => ({ date: '2026-12-22', start: t0, finish: t0 + 71 * 6e4, name: '', kind: 45, avg: 121, max: 158, ...o });
   const task = (title, due = null, o = {}) => ({ title, due, done: false, ...o }), tick = (l, w, used = [], apps = []) => nextTick(l, w, '2026-12-20', new Set(used), apps), hit = (...l) => tick(l, [W()])?.task.title ?? 'none';

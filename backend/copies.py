@@ -95,15 +95,17 @@ def loadable(path):
     """The same data as "Download a backup" gives. Loading it adds what is missing and changes nothing that is there."""
     db = read(path)
     try:
-        def rows(t): return [dict(r) for r in db.execute(f'SELECT * FROM {t} WHERE deleted = 0')]
+        there = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}      # an older copy has fewer tables
+        def rows(t): return [dict(r) for r in db.execute(f'SELECT * FROM {t} WHERE deleted = 0')] if t in there else []
         return {'app': 'compass', 'version': 5,
                 'directions': [{'id': r['id'], 'name': r['name'], 'archived': r.get('archived') == 1} for r in rows('directions')],
                 'goals': [{'id': r['id'], 'name': r['name'], 'directionId': r['direction_id'], 'archived': r.get('archived') == 1} for r in rows('goals')],
                 'tasks': [{'id': r['id'], 'title': r['title'], 'notes': r['notes'], 'due': r['due'], 'goalId': r['goal_id'], 'done': bool(r['done']), 'completedAt': r['completed_at'], 'created': r['created'],
-                           'starred': bool(r['starred']), 'repeat': r['repeat_rule'], 'rank': r['rank'], 'at': r.get('at'), 'minutes': r.get('minutes'), 'remind': r.get('remind'), 'archived': r.get('archived') == 1} for r in rows('tasks')],
+                           'starred': bool(r['starred']), 'repeat': r['repeat_rule'], 'rank': r['rank'], 'at': r.get('at'), 'minutes': r.get('minutes'), 'remind': r.get('remind'), 'archived': r.get('archived') == 1, 'anchor': r.get('anchor') == 1} for r in rows('tasks')],
                 'days': {r['date']: {'sleep': r['sleep'], 'quality': r['quality']} for r in rows('days')},
                 'journal': [{k: r[k] for k in ('id', 'at', 'date', 'mood', 'note', 'battery', 'topics')} for r in rows('journal')],
-                'workouts': [{'date': r['date'], 'start': r['start'], 'finish': r['finish'], 'name': r['name'], 'kind': r['kind'], 'avg': r['hr_avg'], 'max': r['hr_max']} for r in rows('workouts')] if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'workouts'").fetchone() else [],
+                'workouts': [{'date': r['date'], 'start': r['start'], 'finish': r['finish'], 'name': r['name'], 'kind': r['kind'], 'avg': r['hr_avg'], 'max': r['hr_max']} for r in rows('workouts')],
+                'blocks': [{k: r[k] for k in ('id', 'name', 'date', 'at', 'minutes', 'days', 'skip')} for r in rows('blocks')],
                 'sessions': [{k: r[k] for k in ('at', 'date', 'minutes', 'task')} for r in rows('sessions')]}
     finally:
         db.close()

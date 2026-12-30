@@ -128,7 +128,7 @@
     <div class="qhead"><span>Add a to-do</span><button type="button" class="icon qclose" title="Close" aria-label="Close">✕</button></div>
     <form id="q-todo">
       <input id="q-title" maxlength="200" placeholder="One thing to do" aria-label="One thing to do" autocomplete="off">
-      <div class="qfoot"><div id="q-when" class="seg views" role="group" aria-label="When"></div><input id="q-at" type="time" aria-label="Time, if it has one" title="Time, if it has one"><select id="q-goal" aria-label="Goal"></select><button type="submit" class="primary">Add</button></div>
+      <div class="qfoot"><div id="q-when" class="seg views" role="group" aria-label="When"></div><input id="q-at" type="text" aria-label="Time, if it has one" title="Time, if it has one"><select id="q-goal" aria-label="Goal"></select><button type="submit" class="primary">Add</button></div>
     </form>
   </dialog>
   <dialog id="write" class="calm" aria-label="Journal">
@@ -146,7 +146,7 @@
       <label>Title <input id="e-title" required></label>
       <label>Due date <input id="e-due" type="date"> <button type="button" id="e-today">Set to today</button></label>
       <div class="when2">
-        <label>Time <input id="e-at" type="time"></label>
+        <label>Time <input id="e-at" type="text"></label>
         <label id="e-long">Length <select id="e-minutes"></select></label>
       </div>
       <label class="row" id="e-bell"><input id="e-remind" type="checkbox"> Quiet reminder 10 minutes before, on the phone</label>
@@ -160,6 +160,7 @@
         <textarea id="e-notes" rows="4"></textarea>
         <div id="e-read" hidden></div>
       </div>
+      <label class="row"><input id="e-anchor" type="checkbox"> Anchor: comes first when the day is full</label>
       <label class="row"><input id="e-done" type="checkbox"> Done</label>
       <div class="buttons">
         <button type="button" id="e-archive">Archive</button>

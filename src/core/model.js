@@ -7,6 +7,7 @@ import { db } from '../db/db.js';
 import { todayStr, ymd } from './dates.js';
 import { cleanRule, nextAfter } from './repeat.js';
 import { combined, nameKey } from './doubles.js';
+import { cleanOwn } from './own-blocks.js';
 import { cleanBlock, NO_BLOCK, LENGTH, toMinutes, toTime } from './blocks.js';
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -105,11 +106,27 @@ export function mergeTasks(lists) {
 export function setNotes(t, notes) { t.notes = notes; commit(); }
 export function toggleStar(t) { t.starred = !t.starred; commit(); }
 export function moveTask(t, due) { t.due = due; if (!due) Object.assign(t, NO_BLOCK); commit(); }
+// ---------- blocks of time ----------
+// Made from the form: { name, date, at, minutes, days }. As a task it is due on the first of its days.
+export function addTimedTask({ name, date, at, minutes, days }) {
+  const list = days ? days.split(',').sort() : [], d = new Date(date + 'T12:00');
+  while (list.length && !list.includes(String(d.getDay()))) d.setDate(d.getDate() + 1);
+  state.tasks.push({ id: newId(), title: name.trim(), notes: '', due: ymd(d), goalId: null, done: false, starred: false, repeat: cleanRule(list.length === 7 ? 'daily' : list.length ? 'weekly:' + list.join(',') : null), created: new Date().toISOString(), ...cleanBlock({ at, minutes }) });
+  commit();
+}
+export function saveOwn(what, old) {
+  const b = cleanOwn({ skip: '', ...old, ...what, id: old?.id || newId() });
+  if (!b) return;
+  if (old) Object.assign(old, b); else state.blocks.push(b);
+  commit();
+}
+export function skipOwn(b, date) { b.skip = [...b.skip.split(',').filter(Boolean), date].join(','); commit(); }
+export function deleteOwn(b) { state.blocks = state.blocks.filter((x) => x.id !== b.id); commit(); }
 // Moved or stretched in the calendar. Without a time it is a task for the whole day again.
 export function moveBlock(t, due, at, minutes) { t.due = due; Object.assign(t, cleanBlock({ at, minutes: minutes || t.minutes, remind: t.remind })); commit(); }
-export function updateTask(t, { title, due, notes, done, goalId, repeat, at = t.at, minutes = t.minutes, remind = t.remind }) {
+export function updateTask(t, { title, due, notes, done, goalId, repeat, at = t.at, minutes = t.minutes, remind = t.remind, anchor = !!t.anchor }) {
   t.title = title.trim() || t.title;
-  t.notes = notes; t.goalId = goalId || null;
+  t.notes = notes; t.goalId = goalId || null; t.anchor = anchor;
   t.repeat = cleanRule(repeat);
   Object.assign(t, cleanBlock({ at, minutes, remind }));
   t.due = due || (t.repeat || t.at ? todayStr() : null);      // a repeating task and a block always have a date

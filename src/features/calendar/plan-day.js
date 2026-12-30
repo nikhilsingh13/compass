@@ -7,6 +7,7 @@ import { planDay, tasksOn } from '../../core/model.js';
 import { todayStr, shortDate } from '../../core/dates.js';
 import { nameKey } from '../../core/doubles.js';
 import { aroundLines } from './layers.js';
+import { openBlock } from './block-form.js';
 
 const STEP = 30;
 let dlg = null, date = '', shown = STEP;
@@ -27,7 +28,7 @@ export function openPlan(day, at = null) {
   const head = el('div', 'qhead'), x = button('✕', () => dlg.close(), 'icon qclose'), form = el('form'), words = input('text', { maxLength: 200, autocomplete: 'off', placeholder: 'Something new, or search' });
   const fresh = button('', () => form.requestSubmit(), 'quiet'), list = el('div', 'picks'), foot = el('div', 'qfoot'), add = button('', () => { planDay([...picked], date, null, at); dlg.close(); }, 'primary'), there = note('');
   x.title = 'Close'; x.setAttribute('aria-label', 'Close'); dlg.setAttribute('aria-label', full); words.setAttribute('aria-label', words.placeholder);
-  head.append(el('span', null, full), x); form.append(words); foot.append(add);
+  head.append(el('span', null, full), x); form.append(words); foot.append(button('A block of time', () => { dlg.close(); openBlock(date, at || (date === todayStr() && new Date().getHours() < 23 ? `${String(new Date().getHours() + 1).padStart(2, '0')}:00` : '09:00')); }, 'quiet'), add);
   const fixed = aroundLines(day);
 
   function count() { add.disabled = !picked.size; add.textContent = picked.size ? `Add ${picked.size} to ${name}` : `Add to ${name}`; }

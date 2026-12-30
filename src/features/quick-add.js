@@ -1,6 +1,7 @@
 // The + in the corner. It turns, and two small buttons slide out of it: a to-do (with its day and goal), or the journal (Markdown).
 // What you are writing in the journal survives closing it and a reload.
 import { $, button, icon } from '../ui/dom.js';
+import { clockBox } from '../ui/clock.js';
 import { fillGoals, askNewGoal } from '../ui/edit-dialog.js';
 import { readJSON, writeJSON } from '../core/storage.js';
 import { state } from '../core/state.js';
@@ -48,6 +49,7 @@ export function writeEntry(entry = null) {          // null: a new one, starting
 }
 
 export function initQuickAdd() {
+  clockBox($('q-at'));
   const text = $('q-text'), item = (name, label, onClick) => { const b = button('', onClick); b.append(icon(name), label); return b; };
   $('btn-add').append(icon('plus'));
   $('add-menu').append(item('pen', 'Journal', () => writeEntry()), item('tick', 'Add a to-do', openTodo));

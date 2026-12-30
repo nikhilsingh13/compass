@@ -30,7 +30,7 @@ export function updateBadges() {
   });
 }
 
-export function hidePop() { pop.hidden = true; popState = null; opened = ''; }
+export function hidePop() { pop.hidden = true; pop.classList.remove('tall'); popState = null; opened = ''; }
 // Pressing the same thing again closes it.
 function again(what) { if (!pop.hidden && opened === what) { hidePop(); return true; } opened = what; return false; }
 function scheduleHide() {
@@ -40,7 +40,7 @@ function scheduleHide() {
 
 export function showPop(anchor, date, pinned) {
   clearTimeout(hideTimer);
-  popState = { date, pinned }; opened = '';
+  popState = { date, pinned }; opened = ''; pop.classList.remove('tall');
   const title = el('h4', null, new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }));
   const tree = buildTree(tasksOn(date), (li, t) => { li.querySelector('span.t').onclick = () => { hidePop(); openEdit(t.id); }; });
   const form = el('form', 'add'), inp = el('input');
@@ -64,6 +64,7 @@ function put(anchor) {
 // One workout or meditation: what your watch or phone knows about it.
 export function showWorkout(anchor, w, booked) {
   if (again(w.id)) return;
+  pop.classList.remove('tall');
   clearTimeout(hideTimer); popState = null;
   const facts = el('dl', 'facts'), fact = (k, v) => { if (v) facts.append(el('dt', null, k), el('dd', null, v)); };
   if (booked) fact('Kind', nameOf(w));
@@ -73,10 +74,11 @@ export function showWorkout(anchor, w, booked) {
   put(anchor);
 }
 
-export function showPanel(anchor, parts) { if (again('panel')) return; clearTimeout(hideTimer); popState = null; pop.replaceChildren(...parts); put(anchor); }
+export function showPanel(anchor, parts, what = 'panel') { if (again(what)) return; clearTimeout(hideTimer); popState = null; pop.replaceChildren(...parts); pop.classList.add('tall'); put(anchor); pop.scrollTop = 0; }
 
 // The page redraws after every change. Close the pop-up first, and call the returned function after to put it back.
 export function suspendPopover() {
+  if (opened) return () => {};                             // the list of calendars and a workout stay as they are
   const was = popState;
   hidePop();
   return () => {
@@ -92,6 +94,6 @@ export function suspendPopover() {
 export function initDayPopover() {
   pop.addEventListener('mouseenter', () => clearTimeout(hideTimer));
   pop.addEventListener('mouseleave', scheduleHide);
-  document.addEventListener('click', (e) => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.fc-daygrid-day, .sport, .fc-layers-button')) hidePop(); });
+  document.addEventListener('click', (e) => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.fc-daygrid-day, .sport, .budget, .fc-layers-button')) hidePop(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hidePop(); });
 }

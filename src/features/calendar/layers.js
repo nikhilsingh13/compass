@@ -1,48 +1,64 @@
-// What lies around your tasks in the calendar: appointments and workouts, and the "Calendars" panel to show or hide each kind.
+// What lies around your tasks in the calendar: your own blocks, appointments and workouts, and the "Calendars" panel to show or hide each kind.
 // Long appointments (work, sleep) are the frame of the day: a soft band behind everything. A workout during a booked class is one block with the class.
 import { state } from '../../core/state.js';
 import { readJSON, writeJSON } from '../../core/storage.js';
 import { goodWorkouts, nameOf, timesOf, minutesOf, sortOf, SORTS } from '../../core/workouts.js';
+import { occurrences } from '../../core/own-blocks.js';
+import { nameKey } from '../../core/doubles.js';
 import { ymd } from '../../core/dates.js';
 import { el, checkRow, note } from '../../ui/dom.js';
 import { appointments, googleCalendars, chooseCalendar } from './appointments.js';
 
 const KEY = 'compass.calendar.hidden', LONG = 3 * 36e5, hidden = new Set(readJSON(KEY, []));
-export const shows = (layer) => !hidden.has(layer);
-export const SPORT = 'workout ';
+const shows = (layer) => !hidden.has(layer);
+export const SPORT = 'workout ', OWN = 'own ';
 const LAYER = (sort) => (sort === 'workout' ? 'workouts' : sort);
 
 const isBand = (a) => !a.day && a.end - a.start >= LONG;
 const together = (a, w) => Math.min(+a.end, w.finish) - Math.max(+a.start, w.start);
-// Appointments and workouts, each workout with the class it belongs to (they share at least half of the longer one, so a short call in between is not the class).
-function joined() {
-  const list = appointments(), sports = goodWorkouts(state.workouts).filter((w) => shows(LAYER(sortOf(w)))), taken = new Set();
-  const workouts = sports.map((w) => {
+const most = (a, b) => Math.max(a.end - a.start, b.end - b.start) / 2, shared = (a, b) => Math.min(a.end, b.end) - Math.max(a.start, b.start);
+// The same thing in Google and in Compass (a long one at about the same time, or a short one with the same name) is shown once: yours.
+const same = (mine, a) => !a.day && shared(mine, a) >= most(mine, a) && (isBand(mine) ? isBand(a) : nameKey(mine.title) === nameKey(a.title));
+// What lies between two moments: your own blocks, appointments, and workouts, each workout with the class it belongs to (they share at least half of the longer one, so a short call in between is not the class).
+function joined(from, to) {
+  const own = shows('blocks') ? occurrences(state.blocks, from, to) : [], list = [...own, ...appointments().filter((a) => (a.day ? a.end > ymd(from) && a.start <= ymd(to) : a.end > from && a.start < to) && !own.some((o) => same(o, a)))], taken = new Set();
+  const workouts = goodWorkouts(state.workouts).filter((w) => w.finish > from && w.start < to && shows(LAYER(sortOf(w)))).map((w) => {
     const [a] = list.filter((x) => !x.day && !isBand(x) && !taken.has(x) && together(x, w) >= Math.max(x.end - x.start, w.finish - w.start) / 2).sort((x, y) => together(y, w) - together(x, w));
     if (a) taken.add(a);
     return { w, title: a ? `${a.title} ✓` : nameOf(w), booked: a?.title };
   });
   return { list: list.filter((a) => !taken.has(a)), workouts };
 }
-export const bookedFor = (w) => joined().workouts.find((x) => x.w.id === w.id)?.booked;
+const dayOf = (date) => { const from = new Date(date + 'T00:00'), to = new Date(from); to.setDate(to.getDate() + 1); return [from, to]; };
+export const bookedFor = (w) => joined(new Date(w.start - LONG), new Date(w.finish + LONG)).workouts.find((x) => x.w.id === w.id)?.booked;
 
-// hours: the view has hours, so a band can lie behind them.
-export function aroundEvents(hours) {
-  const { list, workouts } = joined();
-  return [...list.map((a) => ({ title: a.title, start: a.start, end: a.end, allDay: a.day, editable: false, place: a.day ? -1 : 0, extendedProps: { outside: true }, ...(hours && isBand(a) ? { display: 'background', classNames: ['band'] } : { classNames: ['outside'] }) })),
+// hours: the view has hours, so a band can lie behind them. Your own blocks can be pressed; a short one for a single day can also be moved.
+export function aroundEvents(from, to, hours) {
+  const { list, workouts } = joined(from, to);
+  return [...list.map((a) => {
+    const band = hours && isBand(a), cls = [band ? 'band' : 'outside', ...(a.block ? ['mine'] : [])];
+    return { ...(a.block ? { id: `${OWN}${a.date} ${a.block.id}`, interactive: true } : {}), title: a.title, start: a.start, end: a.end, allDay: a.day, editable: !!a.block && !a.block.days && !band, place: a.day ? -1 : 0, classNames: cls, ...(band ? { display: 'background' } : {}), extendedProps: { outside: !a.block } };
+  }),
     ...workouts.map(({ w, title }) => ({ id: SPORT + w.id, title, start: new Date(w.start), end: new Date(w.finish), editable: false, interactive: true, place: 0, classNames: ['outside', 'sport'] }))];
+}
+// The hours of a day that are taken, as pairs of moments. Whole-day things like a birthday take none.
+export function busyTimes(date) {
+  const { list, workouts } = joined(...dayOf(date));
+  return [...list.filter((a) => !a.day).map((a) => [a.start, a.end]), ...workouts.map(({ w }) => [w.start, w.finish])];
 }
 // The same for one day, as lines of text: "10:00 Dentist".
 export function aroundLines(date) {
-  const { list, workouts } = joined(), at = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const lines = list.filter((a) => (a.day ? a.start <= date && date < a.end : ymd(a.start) <= date && date <= ymd(new Date(Math.max(+a.start, a.end - 1)))))
-    .map((a) => (a.day ? a.title : `${ymd(a.start) < date ? '00:00' : at(a.start)} ${a.title}`));
+  const { list, workouts } = joined(...dayOf(date)), at = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const lines = list.filter((a) => !a.day || (a.start <= date && date < a.end)).map((a) => (a.day ? a.title : `${ymd(a.start) < date ? '00:00' : at(a.start)} ${a.title}`));
   return [...lines, ...workouts.filter(({ w }) => w.date === date).map(({ w, title }) => `${timesOf(w).slice(0, 5)} ${title}, ${minutesOf(w)} min`)].sort();
 }
 
+// What to show around your tasks. The tasks themselves always show.
 export function layersPanel(changed) {
   const own = (layer, label) => checkRow(label, shows(layer), (on) => { on ? hidden.delete(layer) : hidden.add(layer); writeJSON(KEY, [...hidden]); changed(); });
-  const google = googleCalendars();
-  return [el('h4', null, 'Calendars'), own('tasks', 'Tasks'), ...Object.keys(SORTS).map((s) => own(LAYER(s), SORTS[s].label)), ...google.map((c) => checkRow(c.name, c.on, (on) => chooseCalendar(c.id, on))),
+  const google = googleCalendars(), full = google.filter((c) => c.n), empty = google.filter((c) => !c.n), row = (c) => checkRow(c.name, c.on, (on) => chooseCalendar(c.id, on));
+  const rest = el('details'); rest.append(el('summary', null, `${empty.length} empty`), ...empty.map(row));
+  return [el('h4', null, 'From Compass'), own('blocks', 'My blocks'), ...Object.keys(SORTS).map((s) => own(LAYER(s), SORTS[s].label)),
+    el('h4', null, 'From Google'), ...(full.length || !google.length ? [] : [note('Nothing in them in these months.')]), ...full.map(row), ...(empty.length ? [rest] : []),
     ...(google.length ? [] : [note('Your Google calendars come from the phone app. Switch them on there, in Settings.')])];
 }

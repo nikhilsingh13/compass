@@ -3,6 +3,18 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.9.3
+- Calendar, Day: a line with your time budget, such as "3 h 20 min free · 2 h planned". It counts what lies between your blocks and appointments; today counts from now. Press it to see what the day holds. Nothing moves by itself.
+- A task can be an anchor (tick it in the task): it comes first in the budget, and is never one to move.
+
+## 0.9.2
+- Calendar: press an empty hour in the week or the day for a small form: a name, from, to, and the days it comes back on. That makes a block of time, such as work or sleep, with nothing to tick off. Or let it be a task.
+- Press a block to change it, to leave it out on one day, or to delete it. When the same thing is also in Google Calendar, you see it once.
+- Every time you type is on the 24-hour clock. Press it to slide two wheels, or type 9, 930 or 9:30.
+- Week and Day: no shade behind today, the red line is enough.
+- Month, Week, Day, List: a soft bar with a pill that glides to the one you press.
+- "Calendars" says what comes from Compass and what from Google. Your tasks always show. The fullest calendars come first, the empty ones are folded away.
+
 ## 0.9.1
 - Calendar: the list opens at today. Earlier days of the week are above it.
 - Today: calmer buttons. "Not now" is gone; the arrows show another task, and ↑ under Then puts one first.

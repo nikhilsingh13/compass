@@ -7,6 +7,7 @@ import { todayStr } from '../core/dates.js';
 import { cleanTopics } from '../core/brief.js';
 import { LONGEST } from './quick-add.js';
 import { withWorkouts } from '../core/workouts.js';
+import { cleanOwn } from '../core/own-blocks.js';
 import { cleanRule } from '../core/repeat.js';
 import { settings, saveSettings } from '../core/settings.js';
 import { LEN, CFG, saveFocusConfig } from './focus/config.js';
@@ -16,8 +17,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const inRange = (v, lo, hi) => (Number.isFinite(Number(v)) && v !== null && v !== '' && Number(v) >= lo && Number(v) <= hi ? Number(v) : null);
 
 export function exportBackup() {
-  const { tasks, directions, goals, days, journal, sessions, workouts } = state;
-  const blob = new Blob([JSON.stringify({ app: 'compass', version: 5, tasks, directions, goals, days, journal, sessions, workouts, settings, focus: { len: LEN, cfg: CFG } }, null, 2)], { type: 'application/json' });
+  const { tasks, directions, goals, days, journal, sessions, workouts, blocks } = state;
+  const blob = new Blob([JSON.stringify({ app: 'compass', version: 5, tasks, directions, goals, days, journal, sessions, workouts, blocks, settings, focus: { len: LEN, cfg: CFG } }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `compass-backup-${todayStr()}.json`;
@@ -84,11 +85,13 @@ async function importBackup(file) {
   state.tasks.push(...fresh.map((t) => ({
     id: String(t.id), goalId: t.goalId ? String(t.goalId) : null, title: t.title, notes: String(t.notes || ''),
     due: DATE.test(t.due) ? t.due : null, done: !!t.done, completedAt: t.done && t.completedAt ? String(t.completedAt) : null,
-    starred: !!t.starred, archived: t.archived === true, ...cleanBlock(DATE.test(t.due) ? t : {}), repeat: cleanRule(t.repeat), rank: Number.isFinite(t.rank) ? t.rank : null, created: typeof t.created === 'string' && t.created ? t.created : new Date().toISOString(),
+    starred: !!t.starred, anchor: t.anchor === true, archived: t.archived === true, ...cleanBlock(DATE.test(t.due) ? t : {}), repeat: cleanRule(t.repeat), rank: Number.isFinite(t.rank) ? t.rank : null, created: typeof t.created === 'string' && t.created ? t.created : new Date().toISOString(),
   })));
   state.sessions.push(...newSessions(data.sessions));
   state.journal.push(...newEntries(data));
   state.workouts = withWorkouts(state.workouts, data.workouts) || state.workouts;
+  const haveB = new Set(state.blocks.map((b) => b.id));
+  (Array.isArray(data.blocks) ? data.blocks : []).map(cleanOwn).forEach((b) => { if (b && !haveB.has(b.id)) { haveB.add(b.id); state.blocks.push(b); } });
   if (withSettings) restoreSettings(data);
   commit();
 }
