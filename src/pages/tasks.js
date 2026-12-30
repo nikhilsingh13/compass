@@ -8,6 +8,7 @@ import { addTask, moveTask } from '../core/model.js';
 import { todayStr, ymd, lastDays, shortDate } from '../core/dates.js';
 import { taskCounts, finishedPerDay } from '../core/brief.js';
 import { spark } from '../features/conditions.js';
+import { budgetTile } from '../features/budget.js';
 import { openTidy, doublesLeft } from '../features/tidy.js';
 import { drawArchive } from './archive.js';
 import { drawGoals, atTop } from './directions.js';
@@ -24,6 +25,7 @@ function numbers(today) {
   const late = planned.filter((t) => t.due < today).length, days = finishedPerDay(state.tasks, lastDays(14).map(ymd)), week = days.slice(-7).reduce((a, b) => a + b, 0);
   tile('Today', planned.filter((t) => t.due === today).length, late ? `${late.toLocaleString('en')} from earlier days` : 'nothing left from earlier');
   tile('Open', open, `${(open - planned.length).toLocaleString('en')} without a date`);
+  box.append(budgetTile());
   tile('Finished in 7 days', week, `${finished} today`, ...(days.some(Boolean) ? [spark(days)] : []));
   return box;
 }

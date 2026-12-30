@@ -32,7 +32,7 @@ export function dayBudget(tasks, busy, date, now = new Date()) {
   return { free: Math.round(outside(from, end) / MIN), planned: Math.round(planned / MIN), tasks: open };
 }
 export const lasts = (n) => (n < 60 ? `${n} min` : [Math.floor(n / 60) + ' h', n % 60 ? `${n % 60} min` : ''].filter(Boolean).join(' '));
-const about = (n) => lasts(Math.round(n / 5) * 5);
+export const about = (n) => lasts(Math.round(n / 5) * 5);
 export function budgetLine({ free, planned }) {
   if (planned > free + 4) return `${about(free)} free · ${about(planned - free)} more planned than fits`;
   return `${about(free)} free` + (planned ? ` · ${about(planned)} planned` : '');

@@ -433,8 +433,9 @@ body[data-page="calendar"] .bar-side { display: none; }
 .wheel div { height: 44px; line-height: 44px; text-align: center; scroll-snap-align: center; color: var(--muted); cursor: pointer; } .wheel .on { color: var(--text); font-weight: 600; } .wheel:focus-visible { outline: 2px solid var(--accent); }
 #pop label + h4 { margin-top: 14px; }
 
-/* The time budget: one line on top of a day, and what the day holds */
-.fc .budget .fc-event-title { color: var(--text); } .holds { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(50vh, 360px); overflow-y: auto; } .holds li { display: flex; align-items: center; gap: 8px; min-height: 40px; border-top: 1px solid var(--line); }
+/* The time budget: a tile on Tasks, and what the day holds */
+.tile.free { font: inherit; color: inherit; text-align: left; cursor: pointer; } .tile.free:hover { border-color: var(--muted); } @media (max-width: 800px) { #view-tasks .numbers .tile.free { grid-column: 1 / -1; } }
+.holds { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(50vh, 360px); overflow-y: auto; } .holds li { display: flex; align-items: center; gap: 8px; min-height: 40px; border-top: 1px solid var(--line); }
 .holds .name { flex: 1; min-width: 0; padding: 6px 0; border: 0; background: none; color: var(--text); text-align: left; overflow-wrap: anywhere; } .holds small { flex: none; color: var(--muted); } .holds li > button:not(.name) { flex: none; min-height: 32px; padding: 0 10px; font-size: 13px; }
 #pop.tall { max-height: min(70dvh, 640px); } #pop details { margin-top: 6px; } #pop summary { min-height: 40px; line-height: 40px; color: var(--muted); font-size: 13px; cursor: pointer; }
 /* In the week and the day the red line says enough: no shade behind today */

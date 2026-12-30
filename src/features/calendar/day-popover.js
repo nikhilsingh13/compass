@@ -94,6 +94,6 @@ export function suspendPopover() {
 export function initDayPopover() {
   pop.addEventListener('mouseenter', () => clearTimeout(hideTimer));
   pop.addEventListener('mouseleave', scheduleHide);
-  document.addEventListener('click', (e) => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.fc-daygrid-day, .sport, .budget, .fc-layers-button')) hidePop(); });
+  document.addEventListener('click', (e) => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.fc-daygrid-day, .sport, .tile.free, .fc-layers-button')) hidePop(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hidePop(); });
 }

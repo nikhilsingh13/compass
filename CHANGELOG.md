@@ -3,6 +3,9 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.9.4
+- The time budget moved out of the calendar: it is a tile on Tasks now, "Free today". Press it to see what the day holds.
+
 ## 0.9.3
 - Calendar, Day: a line with your time budget, such as "3 h 20 min free · 2 h planned". It counts what lies between your blocks and appointments; today counts from now. Press it to see what the day holds. Nothing moves by itself.
 - A task can be an anchor (tick it in the task): it comes first in the budget, and is never one to move.

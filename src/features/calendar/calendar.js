@@ -12,10 +12,9 @@ import { openPlan } from './plan-day.js';
 import { openBlock } from './block-form.js';
 import { onAppointments } from './appointments.js';
 import { aroundEvents, bookedFor, layersPanel, SPORT, OWN } from './layers.js';
-import { budgetEvent, showBudget, BUDGET } from './budget.js';
 import { updateBadges, showPop, hidePop, showWorkout, showPanel } from './day-popover.js';
 
-let calendar, shown = 0, view = '';
+let calendar, shown = 0, hours = false;
 const hasHours = () => !!calendar && calendar.view.type.startsWith('timeGrid');      // only there can work or sleep lie behind the rest
 
 // Blocks always show. Of the tasks for the whole day only the first few do, in the order of Today, then "17 more".
@@ -85,8 +84,8 @@ export function initCalendar() {
     buttonText: { dayGridMonth: 'Month', timeGridWeek: 'Week', timeGridDay: 'Day', listWeek: 'List', today: 'Today' },
     windowResize: () => { if (shown !== few()) { shown = few(); refreshCalendar(); } },
     // FullCalendar hands this function a callback and waits for it to be called.
-    events: (info, ok) => { ok([...(calendar?.view.type === 'timeGridDay' ? budgetEvent(ymd(info.start)) : []), ...events(), ...aroundEvents(info.start, info.end, hasHours()), ...adders(info.start, info.end)]); setTimeout(updateBadges, 0); },
-    datesSet: () => { slide(); setTimeout(toToday, 0); if (view !== calendar.view.type) { view = calendar.view.type; setTimeout(refreshCalendar, 0); } setTimeout(updateBadges, 0); },
+    events: (info, ok) => { ok([...events(), ...aroundEvents(info.start, info.end, hasHours()), ...adders(info.start, info.end)]); setTimeout(updateBadges, 0); },
+    datesSet: () => { slide(); setTimeout(toToday, 0); if (hours !== hasHours()) { hours = hasHours(); setTimeout(refreshCalendar, 0); } setTimeout(updateBadges, 0); },
     customButtons: { layers: { text: 'Calendars', click: (e, b) => showPanel(b, layersPanel(refreshCalendar)) } },
     // Clicking a day opens its panel (the count badge does the same by itself).
     dateClick: (info) => {
@@ -94,12 +93,11 @@ export function initCalendar() {
       if (!info.allDay) return onName(info.jsEvent) || openBlock(ymd(info.date), clock(info.date));                     // an empty hour: what goes here?
       showPop(info.dayEl, info.dateStr, true);
     },
-    eventClick: (info) => { const id = info.event.id; if (id.startsWith(BUDGET)) return showBudget(info.el, id.slice(BUDGET.length)); if (id.startsWith(OWN)) { if (info.event.display !== 'background' || onName(info.jsEvent)) openBlock(id.slice(4, 14), null, id.slice(15)); return; } if (info.event.extendedProps.outside) return; if (id.startsWith(SPORT)) { const w = state.workouts.find((x) => SPORT + x.id === id); if (w) showWorkout(info.el, w, bookedFor(w)); return; } if (id.startsWith(MORE)) more(id.slice(MORE.length), info.el); else if (id.startsWith(PLAN)) openPlan(id.slice(PLAN.length)); else openEdit(id); },
+    eventClick: (info) => { const id = info.event.id; if (id.startsWith(OWN)) { if (info.event.display !== 'background' || onName(info.jsEvent)) openBlock(id.slice(4, 14), null, id.slice(15)); return; } if (info.event.extendedProps.outside) return; if (id.startsWith(SPORT)) { const w = state.workouts.find((x) => SPORT + x.id === id); if (w) showWorkout(info.el, w, bookedFor(w)); return; } if (id.startsWith(MORE)) more(id.slice(MORE.length), info.el); else if (id.startsWith(PLAN)) openPlan(id.slice(PLAN.length)); else openEdit(id); },
     eventDrop: moved, eventResize: moved,
   });
   shown = few(); calendar.render(); slide();
   onAppointments(refreshCalendar);
-  setInterval(() => { if (view === 'timeGridDay' && !document.hidden) refreshCalendar(); }, 5 * 60000);      // the time left today gets less
   onNavigate((page) => {
     hidePop(); if (page !== 'calendar') unfolded.clear();
     if (page === 'calendar') setTimeout(() => { calendar.updateSize(); updateBadges(); toToday(); }, 0);
