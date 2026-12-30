@@ -8,14 +8,14 @@ import { newReadings, phoneReadings } from '../src/core/readings.js';
 import { cleanBlock, blockText, isRunning } from '../src/core/blocks.js';
 import { withWorkouts, nextTick, appWords, workoutLine, goodWorkouts } from '../src/core/workouts.js';
 import { cleanOwn, occurrences, between, endOf } from '../src/core/own-blocks.js';
-import { dayBudget, budgetLine, lengthOf } from '../src/core/budget.js';
+import { dayBudget, lasts, lengthOf } from '../src/core/budget.js';
 import { doubles, combined, lookAlikes } from '../src/core/doubles.js';
 const out = []; let bad = 0;
 const is = (got, want, name) => { const good = got === want; out.push((good ? 'PASS ' : 'FAIL ') + name + (good ? '' : ` (got ${got}, want ${want})`)); if (!good) bad++; };
 const today = '2026-12-22';
 { // The time budget
   const at = (h, d = '23') => new Date(`2026-12-${d}T${h}:00`), K = (o) => ({ title: 'x', due: '2026-12-23', done: false, ...o }), sleep = [[at('22:00', '22'), at('06:00')], [at('22:00'), at('06:00', '24')]], work = [at('09:00'), at('17:00')];
-  const b = (tasks, busy, now = at('12:00', '22')) => { const r = dayBudget(tasks, busy, '2026-12-23', now); return r && r.free + '/' + r.planned; };
+  const b = (tasks, busy, now = at('12:00', '22')) => { const r = dayBudget(tasks, busy, '2026-12-23', now); return r && (r.free + r.planned) + '/' + r.planned; };
   is(b([K(), K({ title: 'Read 10 min' })], [...sleep, work]), '480/40', 'what is left after sleep and work, and what is planned');
   is(b([], [work]), '480/0', 'without sleep in the calendar the night still is not free');
   is(b([], [...sleep, work, [at('16:00'), at('18:00')], [at('10:00'), at('11:00')]]), '420/0', 'overlaps count once');
@@ -25,7 +25,8 @@ const today = '2026-12-22';
   is(b([K({ at: '18:00', minutes: 45 })], [...sleep, work], at('20:00')), '120/45', 'a block you missed still has to be done');
   is(b([K({ done: true }), K({ due: '2026-12-24' })], sleep), '960/0', 'only open tasks of that day');
   is([K({ title: 'Run 1.5 h' }), K({ title: 'Call 5 minutes' }), K({ title: 'Buy 3 hammers' }), K({ title: 'Year 2027' }), K({ at: '10:00', minutes: 20, title: '90 min' })].map(lengthOf).join(), '90,5,30,30,20', 'how long a task takes');
-  is([[200, 120], [200, 0], [30, 90], [0, 30], [100, 103]].map(([free, planned]) => budgetLine({ free, planned })).join(' | '), '3 h 20 min free · 2 h planned | 3 h 20 min free | 30 min free · 1 h more planned than fits | 0 min free · 30 min more planned than fits | 1 h 40 min free · 1 h 45 min planned', 'in words');
+{ const r = dayBudget([K({ at: '11:30', minutes: 120 }), K(), K({ at: '10:00', minutes: 30 })], [[at('02:00'), at('08:00')], [at('10:00'), at('11:00')]], '2026-12-23', new Date('2026-12-23T01:42:00')); is([r.span, r.taken, r.planned, r.free, r.span - r.taken - r.planned === r.free].map(String).join(), '1340,420,150,770,true', 'the sum adds up'); is(r.tasks.map((x) => x.takes).join(), '120,30,0', 'a task in a block takes nothing extra'); }
+  is([0, 45, 60, 200].map(lasts).join(), '0 min,45 min,1 h,3 h 20 min', 'in words');
 }
 { // Your own blocks: 2026-12-21 is a Monday
   const B = (o = {}) => ({ id: 'b', name: 'Work', date: '2026-12-21', at: '09:00', minutes: 480, days: '', skip: '', ...o }), when = (b, from, to) => occurrences([b], new Date(from + 'T00:00'), new Date(to + 'T00:00')).map((o) => o.date.slice(8) + ' ' + o.start.getHours() + '-' + o.end.getHours()).join(', ');

@@ -3,6 +3,11 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.9.5
+- "Free today" is what is really left: your tasks are taken off too. Press it to see the sum.
+- Calendar: a workout task with a time, the class inside it and what your watch saw are one block instead of three.
+- Calendar: press a long block of your own, such as Sleep, anywhere to change it. "New at 14:00" in its form puts something on top of it.
+
 ## 0.9.4
 - The time budget moved out of the calendar: it is a tile on Tasks now, "Free today". Press it to see what the day holds.
 

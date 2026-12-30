@@ -2,7 +2,9 @@
 // Long appointments (work, sleep) are the frame of the day: a soft band behind everything. A workout during a booked class is one block with the class.
 import { state } from '../../core/state.js';
 import { readJSON, writeJSON } from '../../core/storage.js';
-import { goodWorkouts, nameOf, timesOf, minutesOf, sortOf, SORTS } from '../../core/workouts.js';
+import { goodWorkouts, nameOf, timesOf, minutesOf, sortOf, sortNamed, SORTS } from '../../core/workouts.js';
+import { activeTasks } from '../../core/archive.js';
+import { LENGTH } from '../../core/blocks.js';
 import { occurrences } from '../../core/own-blocks.js';
 import { nameKey } from '../../core/doubles.js';
 import { ymd } from '../../core/dates.js';
@@ -20,21 +22,40 @@ const most = (a, b) => Math.max(a.end - a.start, b.end - b.start) / 2, shared = 
 // The same thing in Google and in Compass (a long one at about the same time, or a short one with the same name) is shown once: yours.
 const same = (mine, a) => !a.day && shared(mine, a) >= most(mine, a) && (isBand(mine) ? isBand(a) : nameKey(mine.title) === nameKey(a.title));
 // What lies between two moments: your own blocks, appointments, and workouts, each workout with the class it belongs to (they share at least half of the longer one, so a short call in between is not the class).
-function joined(from, to) {
+function joined(from, to, whole = false) {
   const own = shows('blocks') ? occurrences(state.blocks, from, to) : [], list = [...own, ...appointments().filter((a) => (a.day ? a.end > ymd(from) && a.start <= ymd(to) : a.end > from && a.start < to) && !own.some((o) => same(o, a)))], taken = new Set();
   const workouts = goodWorkouts(state.workouts).filter((w) => w.finish > from && w.start < to && shows(LAYER(sortOf(w)))).map((w) => {
     const [a] = list.filter((x) => !x.day && !isBand(x) && !taken.has(x) && together(x, w) >= Math.max(x.end - x.start, w.finish - w.start) / 2).sort((x, y) => together(y, w) - together(x, w));
     if (a) taken.add(a);
     return { w, title: a ? `${a.title} ✓` : nameOf(w), booked: a?.title };
   });
-  return { list: list.filter((a) => !taken.has(a)), workouts };
+  const left = list.filter((a) => !taken.has(a));
+  if (!whole) return { list: left, workouts };
+  const inside = activeTasks().filter((t) => t.at && t.due >= ymd(from) && t.due <= ymd(to)).map((t) => within(t, left, workouts)).filter(Boolean);
+  return { list: left.filter((a) => !inside.some((x) => x.lesson === a)), workouts: workouts.filter((x) => !inside.some((y) => y.seen.includes(x))) };
+}
+// A task such as "Tuesday workout" with a time is one block with the class inside that time and with what the watch saw: { lesson, seen }.
+const LESSON = [20 * 6e4, 2 * 36e5];
+function within(t, list, workouts) {
+  const start = new Date(`${t.due}T${t.at}`), end = new Date(+start + (t.minutes || LENGTH) * 6e4), sort = sortNamed(t.title, workouts.map((x) => x.w));
+  if (!sort) return null;
+  const seen = workouts.filter(({ w }) => sortOf(w) === sort && Math.min(+end, w.finish) - Math.max(+start, w.start) >= (w.finish - w.start) / 2);
+  const lesson = sort === 'workout' && !seen.some((x) => x.booked) && list.filter((a) => !a.day && !a.block && a.start >= start && a.end <= end && a.end - a.start >= LESSON[0] && a.end - a.start <= LESSON[1]).sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
+  return { lesson: lesson || null, seen };
+}
+// The name of a task in the calendar, with the class in it: "Tuesday workout · 12:00 CLASS ✓".
+export function blockTitle(t) {
+  if (!t.at || !sortNamed(t.title, goodWorkouts(state.workouts).filter((w) => w.date === t.due))) return t.title;
+  const { list, workouts } = joined(...dayOf(t.due)), x = within(t, list, workouts), booked = x?.seen.find((y) => y.booked)?.booked;
+  const lesson = x?.lesson ? `${x.lesson.start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} ${x.lesson.title}` : booked;
+  return t.title + (lesson ? ` · ${lesson}` : '') + (x?.seen.length ? ' ✓' : '');
 }
 const dayOf = (date) => { const from = new Date(date + 'T00:00'), to = new Date(from); to.setDate(to.getDate() + 1); return [from, to]; };
 export const bookedFor = (w) => joined(new Date(w.start - LONG), new Date(w.finish + LONG)).workouts.find((x) => x.w.id === w.id)?.booked;
 
 // hours: the view has hours, so a band can lie behind them. Your own blocks can be pressed; a short one for a single day can also be moved.
 export function aroundEvents(from, to, hours) {
-  const { list, workouts } = joined(from, to);
+  const { list, workouts } = joined(from, to, true);
   return [...list.map((a) => {
     const band = hours && isBand(a), cls = [band ? 'band' : 'outside', ...(a.block ? ['mine'] : [])];
     return { ...(a.block ? { id: `${OWN}${a.date} ${a.block.id}`, interactive: true } : {}), title: a.title, start: a.start, end: a.end, allDay: a.day, editable: !!a.block && !a.block.days && !band, place: a.day ? -1 : 0, classNames: cls, ...(band ? { display: 'background' } : {}), extendedProps: { outside: !a.block } };
@@ -43,7 +64,7 @@ export function aroundEvents(from, to, hours) {
 }
 // The hours of a day that are taken, as pairs of moments. Whole-day things like a birthday take none.
 export function busyTimes(date) {
-  const { list, workouts } = joined(...dayOf(date));
+  const { list, workouts } = joined(...dayOf(date), true);
   return [...list.filter((a) => !a.day).map((a) => [a.start, a.end]), ...workouts.map(({ w }) => [w.start, w.finish])];
 }
 // The same for one day, as lines of text: "10:00 Dentist".

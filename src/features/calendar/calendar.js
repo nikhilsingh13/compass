@@ -11,7 +11,7 @@ import { openEdit } from '../../ui/edit-dialog.js';
 import { openPlan } from './plan-day.js';
 import { openBlock } from './block-form.js';
 import { onAppointments } from './appointments.js';
-import { aroundEvents, bookedFor, layersPanel, SPORT, OWN } from './layers.js';
+import { aroundEvents, blockTitle, bookedFor, layersPanel, SPORT, OWN } from './layers.js';
 import { updateBadges, showPop, hidePop, showWorkout, showPanel } from './day-popover.js';
 
 let calendar, shown = 0, hours = false;
@@ -23,7 +23,7 @@ function events() {
   const FEW = few(), out = [], days = new Map(), base = (t) => ({ id: t.id, title: t.title, classNames: t.done ? ['done'] : [] });
   activeTasks().forEach((t) => {
     if (!t.due) return;
-    if (t.at) out.push({ ...base(t), start: `${t.due}T${t.at}`, end: until(t), allDay: false, place: 0 });
+    if (t.at) out.push({ ...base(t), title: blockTitle(t), start: `${t.due}T${t.at}`, end: until(t), allDay: false, place: 0 });
     else if (days.has(t.due)) days.get(t.due).push(t); else days.set(t.due, [t]);
   });
   days.forEach((list, day) => {
@@ -53,8 +53,12 @@ function more(day, anchor) {
 }
 function until(t) { const d = new Date(t.due + 'T00:00'); d.setMinutes(toMinutes(t.at) + (t.minutes || LENGTH)); return d; }
 const clock = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-// A band covers hours you may still want to use: only its name opens it, the rest of it is an empty hour.
-const onName = (e) => !!e?.target.closest?.('.band.mine .fc-event-title');
+// Pressing a long block of your own opens it. It covers hours you may still want to use, so its form can also put something new at the hour you pressed.
+const onBand = (e) => !!e?.target.closest?.('.band.mine');
+function spotOf(e) {
+  const day = e.target.closest('[data-date]')?.dataset.date, slot = [...document.querySelectorAll('.fc-timegrid-slot-lane')].filter((x) => x.getBoundingClientRect().top <= e.clientY).at(-1);
+  return day && slot ? { day, at: slot.dataset.time.slice(0, 5) } : null;
+}
 // After dragging or stretching. Dropped on the whole-day line, a block loses its time.
 function moved(info) {
   const t = byId(info.event.id), { start, end, allDay, id } = info.event, own = id.startsWith(OWN) && state.blocks.find((b) => b.id === id.slice(15));
@@ -90,10 +94,11 @@ export function initCalendar() {
     // Clicking a day opens its panel (the count badge does the same by itself).
     dateClick: (info) => {
       if (info.jsEvent && info.jsEvent.target.closest && info.jsEvent.target.closest('.badge')) return;
-      if (!info.allDay) return onName(info.jsEvent) || openBlock(ymd(info.date), clock(info.date));                     // an empty hour: what goes here?
+      if (onBand(info.jsEvent)) return;                                                        // eventClick opens the block
+      if (!info.allDay) return openBlock(ymd(info.date), clock(info.date));                    // an empty hour: what goes here?
       showPop(info.dayEl, info.dateStr, true);
     },
-    eventClick: (info) => { const id = info.event.id; if (id.startsWith(OWN)) { if (info.event.display !== 'background' || onName(info.jsEvent)) openBlock(id.slice(4, 14), null, id.slice(15)); return; } if (info.event.extendedProps.outside) return; if (id.startsWith(SPORT)) { const w = state.workouts.find((x) => SPORT + x.id === id); if (w) showWorkout(info.el, w, bookedFor(w)); return; } if (id.startsWith(MORE)) more(id.slice(MORE.length), info.el); else if (id.startsWith(PLAN)) openPlan(id.slice(PLAN.length)); else openEdit(id); },
+    eventClick: (info) => { const id = info.event.id; if (id.startsWith(OWN)) { openBlock(id.slice(4, 14), null, id.slice(15), info.event.display === 'background' ? spotOf(info.jsEvent) : null); return; } if (info.event.extendedProps.outside) return; if (id.startsWith(SPORT)) { const w = state.workouts.find((x) => SPORT + x.id === id); if (w) showWorkout(info.el, w, bookedFor(w)); return; } if (id.startsWith(MORE)) more(id.slice(MORE.length), info.el); else if (id.startsWith(PLAN)) openPlan(id.slice(PLAN.length)); else openEdit(id); },
     eventDrop: moved, eventResize: moved,
   });
   shown = few(); calendar.render(); slide();

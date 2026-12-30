@@ -415,7 +415,7 @@ body[data-page="calendar"] .bar-side { display: none; }
 #pop label { min-height: 40px; overflow-wrap: anywhere; line-height: 1.25; }
 
 /* Your own blocks of time, and the small form for them */
-.fc .fc-event.mine:not(.band, .fc-list-event) { border-style: solid; cursor: pointer; } .fc .mine.fc-list-event { cursor: pointer; } .fc .band.mine .fc-event-title { display: inline-block; padding: 4px 8px; margin: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.fc .fc-event.mine:not(.band, .fc-list-event) { border-style: solid; cursor: pointer; } .fc .mine.fc-list-event { cursor: pointer; } .fc .fc-bg-event.band.mine { cursor: pointer; }
 #block input:not([type=checkbox]) { width: 100%; margin: 0; font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; }
 #block .when2 { margin-top: 12px; } #block .when2 .field { flex: 1; min-width: 0; margin: 0; } #block p { margin: 6px 0; } #block p:empty { display: none; } #block .check { margin: 14px 0 0; color: var(--text); }
 .weekdays { display: flex; gap: 6px; } .weekdays button { flex: 1; min-width: 0; min-height: 40px; padding: 0; border-radius: 12px; color: var(--muted); } #block .weekdays button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
@@ -440,3 +440,6 @@ body[data-page="calendar"] .bar-side { display: none; }
 #pop.tall { max-height: min(70dvh, 640px); } #pop details { margin-top: 6px; } #pop summary { min-height: 40px; line-height: 40px; color: var(--muted); font-size: 13px; cursor: pointer; }
 /* In the week and the day the red line says enough: no shade behind today */
 .fc .fc-timegrid .fc-day-today { background: none; }
+#pop .sum { grid-template-columns: 1fr auto; } #pop .sum dd { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } #pop .sum .end { color: var(--text); font-weight: 600; border-top: 1px solid var(--line); padding-top: 6px; margin: 0 -14px 0 0; } #pop .sum dd.end { margin: 0; }
+/* A finished task stays readable on its darker block */
+.fc .fc-event.done, .fc .fc-event.done .fc-event-main { color: var(--text); }

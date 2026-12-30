@@ -54,6 +54,8 @@ function asked(title, sort, sessions, apps) {
   const days = [...new Set(words.map(dayOf).filter((n) => n >= 0))], parts = Object.keys(PARTS).filter((p) => words.includes(p));
   return days.length > 1 || parts.length > 1 ? null : { day: days[0] ?? -1, part: parts[0] || '', minutes };
 }
+// Is this the name of a task for a workout or a meditation? The sort, or null.
+export const sortNamed = (title, sessions = []) => Object.keys(SORTS).find((s) => asked(title, s, sessions.filter((w) => sortOf(w) === s), [])) || null;
 // Planned on that day, or no date but the right weekday in the name. A task for every day also counts when it was still open from before.
 function planned(t, day, date) {
   if (day >= 0 && day !== new Date(date + 'T12:00').getDay()) return false;
