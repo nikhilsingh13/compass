@@ -5,6 +5,7 @@ import { ymd } from './dates.js';
 const KINDS = ['', 'Badminton', 'Baseball', 'Basketball', 'Cycling', 'Indoor cycling', 'Boot camp', 'Boxing', 'Calisthenics', 'Cricket', 'Dancing', 'Exercise class', 'Fencing', 'American football', 'Australian football', 'Frisbee', 'Golf', 'Breathing', 'Gymnastics',
   'Handball', 'Interval training', 'Hiking', 'Ice hockey', 'Ice skating', 'Martial arts', 'Paddling', 'Paragliding', 'Pilates', 'Racquetball', 'Climbing', 'Roller hockey', 'Rowing', 'Rugby', 'Running', 'Treadmill', 'Sailing', 'Diving', 'Skating', 'Skiing', 'Snowboarding',
   'Snowshoeing', 'Football', 'Softball', 'Squash', 'Stairs', 'Strength', 'Stretching', 'Surfing', 'Swimming', 'Swimming', 'Table tennis', 'Tennis', 'Volleyball', 'Walking', 'Water polo', 'Weightlifting', 'Wheelchair', 'Yoga', '', 'Stairs', 'Elliptical', 'Rowing'];      // by Android's number
+const kindName = (kind) => (Number.isInteger(kind) && KINDS[kind]) || '';      // a damaged kind has no name
 const CALM = 100, WALK = 53;                             // our own number for a meditation; Android has none
 // The sorts of session: the words a task may use for it, and how many minutes count. A new sort is one more line here.
 export const SORTS = {
@@ -18,7 +19,7 @@ const fine = (w) => w && typeof w.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.tes
 export const goodWorkouts = (list) => list.filter(fine);
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 export const minutesOf = (w) => Math.max(1, Math.round((w.finish - w.start) / 60000));
-export const nameOf = (w) => String(w.name || KINDS[w.kind] || (sortOf(w) === 'workout' ? 'Workout' : SORTS[sortOf(w)].label)).slice(0, 80);
+export const nameOf = (w) => String(w.name || kindName(w.kind) || (sortOf(w) === 'workout' ? 'Workout' : SORTS[sortOf(w)].label)).slice(0, 80);
 export const timesOf = (w) => `${clock(w.start)} to ${clock(w.finish)}`;
 export const heartOf = (w) => [w.avg && `average ${w.avg}`, w.max && `highest ${w.max}`].filter(Boolean).join(', ');
 export const workoutLine = (w) => `${nameOf(w)}, ${timesOf(w)}, ${minutesOf(w)} min${heartOf(w) ? `, heart rate ${heartOf(w)}` : ''}`;
@@ -48,7 +49,7 @@ const dayOf = (w) => DAYS.findIndex((d) => w === d || w === d + 's' || w === d.s
 function asked(title, sort, sessions, apps) {
   let minutes = 0;
   const words = split(title.replace(/(\d{1,3})\s*(minutes|mins|min|m)\b/i, (_, n) => { minutes = Number(n); return ' '; }));
-  const names = [...SORTS[sort].words.map((w) => [w]), ...sessions.map((w) => split(KINDS[w.kind] || '')).filter((l) => l.length), ...apps.map((a) => [a])];
+  const names = [...SORTS[sort].words.map((w) => [w]), ...sessions.map((w) => split(kindName(w.kind))).filter((l) => l.length), ...apps.map((a) => [a])];
   const named = names.filter((l) => l.every((w) => words.includes(w))).flat();
   if (!named.length || !words.every((w) => named.includes(w) || ALSO.has(w) || dayOf(w) >= 0)) return null;
   const days = [...new Set(words.map(dayOf).filter((n) => n >= 0))], parts = Object.keys(PARTS).filter((p) => words.includes(p));

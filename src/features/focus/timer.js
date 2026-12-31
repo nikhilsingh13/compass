@@ -31,6 +31,9 @@ export function focusStatus() {
   return { task: pomo.task, focusing: isFocusing(), paused: !pomo.running && pomo.mode === 'focus' && pomo.spent > 0, minutes };
 }
 
+// For the living scene: seconds left, focus or break, running or not.
+export const timerNow = () => ({ left: secondsLeft(), rest: pomo.mode !== 'focus', running: pomo.running, begun: pomo.running || pomo.spent > 0 || pomo.left < modeLen(), task: pomo.task });
+
 function draw() {
   const s = secondsLeft();
   $('pomo-time').textContent = $('strip-time').textContent = mmss(s);
@@ -119,11 +122,13 @@ export function stopFocus() {
   changed();
 }
 
+export function startOrPause() {
+  if (pomo.running) { pomo.left = Math.max(1, Math.ceil((pomo.endAt - Date.now()) / 1000)); halt(); changed(); }
+  else start();
+}
+
 export function initTimer() {
-  $('pomo-start').onclick = () => {
-    if (pomo.running) { pomo.left = Math.max(1, Math.ceil((pomo.endAt - Date.now()) / 1000)); halt(); changed(); }
-    else start();
-  };
+  $('pomo-start').onclick = startOrPause;
   $('pomo-reset').onclick = stopFocus;
   $('pomo-skip').onclick = () => { halt(); if (pomo.mode === 'focus') bank(); switchMode(); changed(); };
   $('pomo-task').onchange = () => { setTask($('pomo-task').value); changed(); };

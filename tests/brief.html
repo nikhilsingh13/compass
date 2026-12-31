@@ -9,6 +9,7 @@ import { cleanBlock, blockText, isRunning } from '../src/core/blocks.js';
 import { withWorkouts, nextTick, appWords, workoutLine, goodWorkouts } from '../src/core/workouts.js';
 import { cleanOwn, occurrences, between, endOf } from '../src/core/own-blocks.js';
 import { dayBudget, lasts, lengthOf } from '../src/core/budget.js';
+import { nights, withSleep } from '../src/core/sleep.js';
 import { doubles, combined, lookAlikes } from '../src/core/doubles.js';
 const out = []; let bad = 0;
 const is = (got, want, name) => { const good = got === want; out.push((good ? 'PASS ' : 'FAIL ') + name + (good ? '' : ` (got ${got}, want ${want})`)); if (!good) bad++; };
@@ -27,6 +28,21 @@ const today = '2026-12-22';
   is([K({ title: 'Run 1.5 h' }), K({ title: 'Call 5 minutes' }), K({ title: 'Buy 3 hammers' }), K({ title: 'Year 2027' }), K({ at: '10:00', minutes: 20, title: '90 min' })].map(lengthOf).join(), '90,5,30,30,20', 'how long a task takes');
 { const r = dayBudget([K({ at: '11:30', minutes: 120 }), K(), K({ at: '10:00', minutes: 30 })], [[at('02:00'), at('08:00')], [at('10:00'), at('11:00')]], '2026-12-23', new Date('2026-12-23T01:42:00')); is([r.span, r.taken, r.planned, r.free, r.span - r.taken - r.planned === r.free].map(String).join(), '1340,420,150,770,true', 'the sum adds up'); is(r.tasks.map((x) => x.takes).join(), '120,30,0', 'a task in a block takes nothing extra'); }
   is([0, 45, 60, 200].map(lasts).join(), '0 min,45 min,1 h,3 h 20 min', 'in words');
+}
+{ // Measured sleep in the place of the planned one
+  const at = (d, h) => new Date(`2026-12-${d}T${h}`), show = (l) => l.map((a) => `${a.start.getDate()} ${a.start.toTimeString().slice(0, 5)}-${a.end.toTimeString().slice(0, 5)} ${a.title}`).join('; ');
+  const read = (o) => (date, m) => o[date]?.[m === 'sleep.start' ? 0 : 1] ?? null, find = (o) => nights(read(o), at(23, '00:00'), at(24, '00:00'));
+  const plan = (a, b, title = 'Sleep') => ({ title, day: false, start: a, end: b }), two = plan(at(23, '02:00'), at(23, '08:00')), late = find({ '2026-12-23': [190, 580] });
+  is(show(withSleep([two], late)), '23 03:10-09:40 Sleep (Garmin), planned 02:00 to 08:00', 'slept late: the real times, the plan in words');
+  is(withSleep([two], late)[0].long + ' ' + show([two]), 'Sleep 03:10 to 09:40 (Garmin), planned 02:00 to 08:00 23 02:00-08:00 Sleep', 'the plan itself is not changed');
+  is(show(withSleep([], late)), '23 03:10-09:40 Sleep (Garmin)', 'no plan: the sleep by itself');
+  is(show(withSleep([two], [])), '23 02:00-08:00 Sleep', 'no watch: the plan stays');
+  is(show(withSleep([plan(at(23, '09:00'), at(23, '17:00'), 'Work')], late)), '23 09:00-17:00 Work; 23 03:10-09:40 Sleep (Garmin)', 'work is never replaced');
+  is(show(withSleep([plan(at(22, '22:00'), at(23, '06:00')), plan(at(23, '22:00'), at(24, '06:00'))], late)), '23 03:10-09:40 Sleep (Garmin), planned 22:00 to 06:00; 23 22:00-06:00 Sleep', 'only the night itself, not the next one');
+  is(show(find({ '2026-12-23': [1410, 420], '2026-12-24': [1380, 400], '2026-12-22': [10, 400] })), '22 23:30-07:00 undefined; 23 23:00-06:40 undefined', 'asleep before midnight, both nights that touch the day');
+  is(find({ '2026-12-23': [190, null] }).length + find({ '2026-12-23': [190, 9999] }).length + find({ '2026-12-23': [1.5, 400] }).length, 0, 'half or damaged nights are left out');
+  const b = (now) => { const r = dayBudget([], [[late[0].start, late[0].end]], '2026-12-23', now, [[two.start, two.end]]); return `${r.taken}/${r.night}`; };
+  is(b(at(23, '00:00')) + ' ' + b(at(23, '09:00')), '390/false 40/false', 'the budget takes the real sleep, and your plan still counts as the night');
 }
 { // Your own blocks: 2026-12-21 is a Monday
   const B = (o = {}) => ({ id: 'b', name: 'Work', date: '2026-12-21', at: '09:00', minutes: 480, days: '', skip: '', ...o }), when = (b, from, to) => occurrences([b], new Date(from + 'T00:00'), new Date(to + 'T00:00')).map((o) => o.date.slice(8) + ' ' + o.start.getHours() + '-' + o.end.getHours()).join(', ');

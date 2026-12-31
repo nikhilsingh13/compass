@@ -11,8 +11,8 @@ const HOUR = 60;
 let dlg = null;
 const weekday = (n, width) => new Date(2023, 0, 1 + n).toLocaleDateString(undefined, { weekday: width });      // 1 January 2023 was a Sunday
 
-// day: the day you pressed. at: the hour for a new block. id: the block to change. spot: { day, at }, the hour you pressed on it.
-export function openBlock(day, at, id = null, spot = null) {
+// day: the day you pressed. at: the hour for a new block. id: the block to change. spot: { day, at }, the hour you pressed on it. slept: what your watch measured instead; the form keeps your plan.
+export function openBlock(day, at, id = null, spot = null, slept = '') {
   const old = id && state.blocks.find((b) => b.id === id);
   if (id && !old) return;
   if (!dlg) { dlg = el('dialog', 'calm'); dlg.id = 'block'; document.body.append(dlg); dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); }; }
@@ -46,6 +46,7 @@ export function openBlock(day, at, id = null, spot = null) {
     close();
     if (task.control.checked) addTimedTask(what); else saveOwn(what, old);
   };
+  if (slept) form.append(el('p', 'muted', `${slept}. Below is your plan.`));
   form.append(name, times, next, el('p', 'k', 'Every week on'), days);
   if (old) {
     if (spot) foot.append(button(`New at ${spot.at}`, () => { close(); openBlock(spot.day, spot.at); }, 'quiet'));

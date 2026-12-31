@@ -58,7 +58,7 @@ function restoreSettings(data) {
   if (typeof w.enabled === 'boolean') settings.weather.enabled = w.enabled;
   if (w.units === 'C' || w.units === 'F') settings.weather.units = w.units;
   const lat = inRange(w.lat, -90, 90), lon = inRange(w.lon, -180, 180);
-  if (lat != null && lon != null) Object.assign(settings.weather, { lat, lon, place: String(w.place || ''), auto: w.auto === true });
+  if (lat != null && lon != null) Object.assign(settings.weather, { lat, lon, place: typeof w.place === 'string' ? w.place : '', auto: w.auto === true });
   const num = (to, src, k, lo, hi) => { const v = inRange(src[k], lo, hi); if (v != null) to[k] = Math.round(v); };
   num(LEN, len, 'focus', 1, 180); num(LEN, len, 'short', 1, 60); num(LEN, len, 'long', 1, 120);
   num(CFG, cfg, 'every', 2, 12); num(CFG, cfg, 'daily', 1, 24);
@@ -66,12 +66,14 @@ function restoreSettings(data) {
   saveSettings(); saveFocusConfig(); applyFocusConfig();
 }
 
+const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
 // Only adds things that are not here yet (matched by id), and cleans every value on the way in.
 async function importBackup(file) {
   const data = JSON.parse(await file.text());
   if (!Array.isArray(data.tasks)) throw new Error('not a Compass backup');
-  const have = new Set(state.tasks.map((t) => t.id));
-  const fresh = data.tasks.filter((t) => t && t.id && typeof t.title === 'string' && !have.has(t.id));
+  // Ids as text before they are compared, each one once: nothing in a file can take the place of what you have.
+  const news = (list, mine, ok) => { const have = new Set(mine.map((x) => x.id)); return (Array.isArray(list) ? list : []).filter((x) => x && ['string', 'number'].includes(typeof x.id) && x.id !== '' && ok(x)).map((x) => ({ ...x, id: String(x.id) })).filter((x) => !have.has(x.id) && have.add(x.id)); };
+  const named = (x) => typeof x.name === 'string' && x.name !== '', fresh = news(data.tasks, state.tasks, (t) => typeof t.title === 'string'), directions = news(data.directions, state.directions, named), goals = news(data.goals, state.goals, named);
   if (!confirm(`Add ${fresh.length} new task(s) and ${newEntries(data).length} journal entries from this backup? What you have stays.`)) return;
   const withSettings = (data.settings || data.focus) && confirm('Also replace the settings on this device with the ones in the backup (Today page, weather place, focus lengths)?');
   Object.entries(data.days || {}).forEach(([date, v]) => {
@@ -79,12 +81,11 @@ async function importBackup(file) {
       state.days[date] = { sleep: inRange(v.sleep, 0, 24), quality: inRange(v.quality, 1, 5) };
     }
   });
-  const haveD = new Set(state.directions.map((d) => d.id)), haveG = new Set(state.goals.map((g) => g.id));
-  (data.directions || []).forEach((d) => { if (d && d.id && d.name && !haveD.has(d.id)) state.directions.push({ id: String(d.id), name: String(d.name), archived: d.archived === true }); });
-  (data.goals || []).forEach((g) => { if (g && g.id && g.name && !haveG.has(g.id)) state.goals.push({ id: String(g.id), name: String(g.name), directionId: g.directionId ? String(g.directionId) : null, archived: g.archived === true }); });
+  directions.forEach((d) => state.directions.push({ id: d.id, name: d.name, archived: d.archived === true }));
+  goals.forEach((g) => state.goals.push({ id: g.id, name: g.name, directionId: text(g.directionId) || null, archived: g.archived === true }));
   state.tasks.push(...fresh.map((t) => ({
-    id: String(t.id), goalId: t.goalId ? String(t.goalId) : null, title: t.title, notes: String(t.notes || ''),
-    due: DATE.test(t.due) ? t.due : null, done: !!t.done, completedAt: t.done && t.completedAt ? String(t.completedAt) : null,
+    id: t.id, goalId: text(t.goalId) || null, title: t.title, notes: text(t.notes),
+    due: DATE.test(t.due) ? t.due : null, done: !!t.done, completedAt: (t.done && text(t.completedAt)) || null,
     starred: !!t.starred, anchor: t.anchor === true, archived: t.archived === true, ...cleanBlock(DATE.test(t.due) ? t : {}), repeat: cleanRule(t.repeat), rank: Number.isFinite(t.rank) ? t.rank : null, created: typeof t.created === 'string' && t.created ? t.created : new Date().toISOString(),
   })));
   state.sessions.push(...newSessions(data.sessions));

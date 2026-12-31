@@ -3,6 +3,17 @@
 Versioning: `MAJOR.MINOR.PATCH` (semantic versioning).
 Each release is a git tag (`v0.1.0`). Newest first.
 
+## 0.10.0
+- The full screen button, now on the phone too, opens a living scene, upright or sideways, also on the website. Turning the phone sideways on Today does the same. You see the weather outside right now. Snow, rain, fog, clouds or a clear sky, in the light of the hour, with the sun or the real moon.
+- Now and then somebody passes by: which animals depends on the part of the world you are in. It is worked out on your device and sent nowhere.
+- In the corner: your task, the time left (or the clock) and the weather. Tap or move the mouse for pause, done, sound and the way back to Compass. In the phone app it fills the whole screen, which stays on while the timer runs.
+- You can switch off the turning in Settings.
+- Safer: one damaged item can no longer keep Compass from starting, a backup file can never replace what you have, an item dated far in the future no longer blocks your changes, a hostile mail cannot keep the helper busy, and the local server only serves the app itself.
+
+## 0.9.6
+- Calendar: the sleep your Garmin measured takes the place of the sleep you planned, with your plan in words next to it: "Sleep 03:10 to 09:40 (Garmin), planned 02:00 to 08:00". Your own block is not changed. Without a planned sleep, the measured one shows by itself. "Calendars" can switch it off.
+- "Free today" counts with the real sleep.
+
 ## 0.9.5
 - "Free today" is what is really left: your tasks are taken off too. Press it to see the sum.
 - Calendar: a workout task with a time, the class inside it and what your watch saw are one block instead of three.

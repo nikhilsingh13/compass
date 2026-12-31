@@ -19,7 +19,7 @@ export function openSettings(which) { tab = which; go('settings'); }
 
 function nowPane(p) {
   p.append(el('h3', 'ptitle', 'Today page'), note('Choose what may appear. Sources that are not connected are left out.'));
-  [['ai', 'Advice from the local model (only on the computer that runs it)'], ['verse', 'A verse for the day, in Sanskrit with its meaning'], ['sleep', 'Sleep and body numbers'], ['weather', 'Weather'], ['daylight', 'Daylight'], ['mail', 'Mails that may need a reply (only on the computer that runs the helper)']]
+  [['ai', 'Advice from the local model (only on the computer that runs it)'], ['verse', 'A verse for the day, in Sanskrit with its meaning'], ['scene', 'A living scene with your weather when you turn the phone sideways'], ['sleep', 'Sleep and body numbers'], ['weather', 'Weather'], ['daylight', 'Daylight'], ['mail', 'Mails that may need a reply (only on the computer that runs the helper)']]
     .forEach(([k, label]) => p.append(checkRow(label, settings.now[k], (v) => { settings.now[k] = v; saveSettings(); notify(); })));
 }
 

@@ -11,7 +11,7 @@ export function setAppointments(items) { list = items; listeners.forEach((fn) =>
 export function fromPhone(items, hidden) {
   const utc = (ms) => new Date(ms).toISOString().slice(0, 10);
   return items.filter((a) => a && Number.isFinite(a.from) && Number.isFinite(a.to) && Math.abs(a.from) < 4e12 && Math.abs(a.to) < 4e12 && !hidden.has(a.cal))
-    .map((a) => ({ title: String(a.title || 'Busy'), day: !!a.day, start: a.day ? utc(a.from) : new Date(a.from), end: a.day ? utc(Math.max(a.to, a.from + 864e5)) : new Date(Math.max(a.to, a.from)) }));
+    .map((a) => ({ title: typeof a.title === 'string' && a.title ? a.title : 'Busy', day: !!a.day, start: a.day ? utc(a.from) : new Date(a.from), end: a.day ? utc(Math.max(a.to, a.from + 864e5)) : new Date(Math.max(a.to, a.from)) }));
 }
 export const appointments = () => list;
 // Which Google calendars there are and which are shown. The phone app fills this in and keeps the choice.
@@ -41,7 +41,7 @@ function showShared() {
   const names = (Array.isArray(got.calendars) ? got.calendars : []).filter((c) => c && Number.isFinite(c.id)), items = Array.isArray(got.list) ? got.list : [];
   const draw = () => {
     const hidden = new Set(readJSON(HIDDEN, []));
-    setCalendars(names.map((c) => ({ id: c.id, name: String(c.name || 'Calendar').slice(0, 80), on: !hidden.has(c.id) })), (id, on) => { on ? hidden.delete(id) : hidden.add(id); writeJSON(HIDDEN, [...hidden]); draw(); }, items);
+    setCalendars(names.map((c) => ({ id: c.id, name: (typeof c.name === 'string' && c.name ? c.name : 'Calendar').slice(0, 80), on: !hidden.has(c.id) })), (id, on) => { on ? hidden.delete(id) : hidden.add(id); writeJSON(HIDDEN, [...hidden]); draw(); }, items);
     setAppointments(fromPhone(items, hidden));
   };
   draw();

@@ -40,6 +40,11 @@ export function syncMusic(isFocusing = focusing) {
   stop(); start(kind); playing = kind;
 }
 
+// For the living scene: what is chosen and whether you hear it; and one press for off, or back to the last sound (rain at first).
+let lastSound = 'rain';
+export const musicNow = () => ({ chosen, on: !!playing });
+export function toggleMusic() { if (chosen !== 'off') lastSound = chosen; $('sounds').querySelector(`[data-sound="${chosen === 'off' ? lastSound : 'off'}"]`)?.click(); }
+
 export function initMusic() {
   const buttons = [...$('sounds').querySelectorAll('button')];
   buttons.forEach((b) => { b.onclick = () => { chosen = b.dataset.sound; buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b))); syncMusic(); }; });

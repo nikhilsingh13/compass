@@ -13,6 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'backend'))
 import api, copies
 
+PUBLIC = ('.', 'index.html', 'css', 'src', 'vendor', 'tests')      # what a browser may ask for
 LOCAL = {'localhost', '127.0.0.1'}
 SAVING = threading.Lock()          # one copy at a time
 
@@ -74,11 +75,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         return self.call_api(path) if path.startswith('/api/') else self.answer(404, {'error': 'unknown'})
 
-    def send_head(self):        # used for GET and HEAD: private folders and hidden files are never served, nor anything to a foreign address
+    def send_head(self):        # used for GET and HEAD: only the app itself is served, never private or stray files, nor anything to a foreign address
         if self.headers.get('Host', '').rsplit(':', 1)[0] not in LOCAL:
             return self.send_error(403)
-        parts = os.path.relpath(self.translate_path(self.path), ROOT).split(os.sep)
-        if parts[0] in ('private', 'data') or any(p.startswith('.') and p != '.' for p in parts):
+        file = self.translate_path(self.path)
+        parts = os.path.relpath(file, ROOT).split(os.sep)
+        inside = os.path.realpath(file).startswith(os.path.realpath(ROOT) + os.sep) or parts == ['.']      # no links that lead out of the folder
+        if not inside or parts[0] not in PUBLIC or any(p.startswith('.') and p != '.' for p in parts):
             return self.send_error(404)
         return super().send_head()
 

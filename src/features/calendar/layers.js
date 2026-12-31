@@ -6,6 +6,8 @@ import { goodWorkouts, nameOf, timesOf, minutesOf, sortOf, sortNamed, SORTS } fr
 import { activeTasks } from '../../core/archive.js';
 import { LENGTH } from '../../core/blocks.js';
 import { occurrences } from '../../core/own-blocks.js';
+import { nights, withSleep } from '../../core/sleep.js';
+import { garmin } from '../../connectors/helper-sources.js';
 import { nameKey } from '../../core/doubles.js';
 import { ymd } from '../../core/dates.js';
 import { el, checkRow, note } from '../../ui/dom.js';
@@ -21,9 +23,17 @@ const together = (a, w) => Math.min(+a.end, w.finish) - Math.max(+a.start, w.sta
 const most = (a, b) => Math.max(a.end - a.start, b.end - b.start) / 2, shared = (a, b) => Math.min(a.end, b.end) - Math.max(a.start, b.start);
 // The same thing in Google and in Compass (a long one at about the same time, or a short one with the same name) is shown once: yours.
 const same = (mine, a) => !a.day && shared(mine, a) >= most(mine, a) && (isBand(mine) ? isBand(a) : nameKey(mine.title) === nameKey(a.title));
+const touches = (a, from, to) => (a.day ? a.end > ymd(from) && a.start <= ymd(to) : a.end > from && a.start < to);
+// Your blocks and appointments, with the sleep your watch measured. It looks a day further on both sides: you may have slept at another time than planned, across midnight.
+function around(from, to, planned) {
+  const a = new Date(from), b = new Date(to); a.setDate(a.getDate() - 1); b.setDate(b.getDate() + 1);
+  const own = shows('blocks') ? occurrences(state.blocks, a, b) : [], list = [...own, ...appointments().filter((x) => touches(x, a, b) && !own.some((o) => same(o, x)))];
+  return (planned || !shows('sleep') ? list : withSleep(list, nights(garmin.read, a, b))).filter((x) => touches(x, from, to));
+}
 // What lies between two moments: your own blocks, appointments, and workouts, each workout with the class it belongs to (they share at least half of the longer one, so a short call in between is not the class).
-function joined(from, to, whole = false) {
-  const own = shows('blocks') ? occurrences(state.blocks, from, to) : [], list = [...own, ...appointments().filter((a) => (a.day ? a.end > ymd(from) && a.start <= ymd(to) : a.end > from && a.start < to) && !own.some((o) => same(o, a)))], taken = new Set();
+// planned: the sleep you planned, also when the watch knows better.
+function joined(from, to, whole = false, planned = false) {
+  const list = around(from, to, planned), taken = new Set();
   const workouts = goodWorkouts(state.workouts).filter((w) => w.finish > from && w.start < to && shows(LAYER(sortOf(w)))).map((w) => {
     const [a] = list.filter((x) => !x.day && !isBand(x) && !taken.has(x) && together(x, w) >= Math.max(x.end - x.start, w.finish - w.start) / 2).sort((x, y) => together(y, w) - together(x, w));
     if (a) taken.add(a);
@@ -58,13 +68,13 @@ export function aroundEvents(from, to, hours) {
   const { list, workouts } = joined(from, to, true);
   return [...list.map((a) => {
     const band = hours && isBand(a), cls = [band ? 'band' : 'outside', ...(a.block ? ['mine'] : [])];
-    return { ...(a.block ? { id: `${OWN}${a.date} ${a.block.id}`, interactive: true } : {}), title: a.title, start: a.start, end: a.end, allDay: a.day, editable: !!a.block && !a.block.days && !band, place: a.day ? -1 : 0, classNames: cls, ...(band ? { display: 'background' } : {}), extendedProps: { outside: !a.block } };
+    return { ...(a.block ? { id: `${OWN}${a.date} ${a.block.id}`, interactive: true } : {}), title: hours && a.long ? a.long : a.title, start: a.start, end: a.end, allDay: a.day, editable: !!a.block && !a.block.days && !band && !a.slept, place: a.day ? -1 : 0, classNames: cls, ...(band ? { display: 'background' } : {}), extendedProps: { outside: !a.block, slept: a.long } };
   }),
     ...workouts.map(({ w, title }) => ({ id: SPORT + w.id, title, start: new Date(w.start), end: new Date(w.finish), editable: false, interactive: true, place: 0, classNames: ['outside', 'sport'] }))];
 }
 // The hours of a day that are taken, as pairs of moments. Whole-day things like a birthday take none.
-export function busyTimes(date) {
-  const { list, workouts } = joined(...dayOf(date), true);
+export function busyTimes(date, planned = false) {
+  const { list, workouts } = joined(...dayOf(date), true, planned);
   return [...list.filter((a) => !a.day).map((a) => [a.start, a.end]), ...workouts.map(({ w }) => [w.start, w.finish])];
 }
 // The same for one day, as lines of text: "10:00 Dentist".
@@ -79,7 +89,7 @@ export function layersPanel(changed) {
   const own = (layer, label) => checkRow(label, shows(layer), (on) => { on ? hidden.delete(layer) : hidden.add(layer); writeJSON(KEY, [...hidden]); changed(); });
   const google = googleCalendars(), full = google.filter((c) => c.n), empty = google.filter((c) => !c.n), row = (c) => checkRow(c.name, c.on, (on) => chooseCalendar(c.id, on));
   const rest = el('details'); rest.append(el('summary', null, `${empty.length} empty`), ...empty.map(row));
-  return [el('h4', null, 'From Compass'), own('blocks', 'My blocks'), ...Object.keys(SORTS).map((s) => own(LAYER(s), SORTS[s].label)),
+  return [el('h4', null, 'From Compass'), own('blocks', 'My blocks'), own('sleep', 'Sleep from Garmin'), ...Object.keys(SORTS).map((s) => own(LAYER(s), SORTS[s].label)),
     el('h4', null, 'From Google'), ...(full.length || !google.length ? [] : [note('Nothing in them in these months.')]), ...full.map(row), ...(empty.length ? [rest] : []),
     ...(google.length ? [] : [note('Your Google calendars come from the phone app. Switch them on there, in Settings.')])];
 }

@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8"><title>Compass with damaged data</title>
+<body style="font:14px monospace;background:#111;color:#ddd;padding:1rem"><pre id="out">running…</pre><iframe id="app" style="width:1300px;height:850px"></iframe>
+<script>
+const out = []; let bad = 0; const ok = (good, name, got = '') => { out.push((good ? 'PASS ' : 'FAIL ') + name + (good ? '' : ' ' + got)); if (!good) bad++; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), frame = document.getElementById('app'), n = new Date(), today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+localStorage.setItem('compass.v1', JSON.stringify([{ id: 't1', title: 'Mine', due: today, done: false, created: n.toISOString() }]));
+localStorage.setItem('compass.tree.v1', JSON.stringify({ directions: [{ id: 'd1', name: 'My direction' }], goals: [] }));
+let D, W; const errors = [], until = async (fn) => { for (let i = 0; i < 80 && !fn(); i++) await wait(50); return fn(); };
+async function open() {
+  await new Promise((r) => { frame.onload = r; frame.src = '../index.html?' + Math.random() + '#today'; }); D = frame.contentDocument; W = frame.contentWindow; W.addEventListener('error', (e) => errors.push(e.message)); W.confirm = () => true; W.alert = (m) => errors.push('alert ' + m);
+  await until(() => D.getElementById('one')); await wait(300); const s = D.createElement('script'); s.type = 'module'; s.src = '/tests/damaged.js'; D.head.append(s); await until(() => W.damageReady);
+}
+const pages = async () => { const no = []; for (const p of ['today', 'tasks', 'calendar', 'journal', 'daily', 'settings']) { W.location.hash = p; await wait(150); if (D.getElementById('view-' + p).hidden || D.getElementById('view-' + p).textContent.trim().length < 5) no.push(p); } return no.join(); };
+(async () => {
+  try {
+    await open(); await W.damage(); errors.length = 0; 
+    // a task with a time on the day of the damaged workout
+    await open(); W.location.hash = 'tasks'; await wait(150); D.querySelector('[data-view=list]').click(); await wait(150);
+    ok(!/far future/.test(D.getElementById('view-tasks').textContent), 'a row from the far future is not taken');
+    const box = (await until(() => D.querySelector('#view-tasks form input'))); box.value = 'Workout'; box.form.requestSubmit(); await wait(700);
+    const all = await pages(); ok(all === '' && !errors.length, 'with damaged workouts, titles and calendar names every page opens', all + errors.join()); await open(); const again = await pages(); ok(again === '' && !errors.length, 'and after a reload', again + errors.join());
+    // A backup made to take over what is there
+    W.location.hash = 'settings'; await wait(200); [...D.querySelectorAll('.snav button')].forEach((b) => { if (/backup|data/i.test(b.textContent)) b.click(); }); await wait(150);
+    const dt = new W.DataTransfer(); dt.items.add(new W.File([JSON.stringify({ app: 'compass', tasks: [{ id: ['t1'], title: 'Taken over' }, { id: 'n1', title: 'New one', notes: { toString: null } }, { id: 'n1', title: 'Twice' }], directions: [{ id: ['d1'], name: 'Taken' }, { id: 'd2', name: { toString: null } }, { id: 'd3', name: 'Good' }], goals: 'x', days: {} })], 'b.json'));
+    W.HTMLInputElement.prototype.click = function () { if (this.type !== 'file') W.HTMLElement.prototype.click.call(this); };
+    D.getElementById('btn-import').click(); await wait(100); const f = D.getElementById('file-import'); f.files = dt.files; f.dispatchEvent(new W.Event('change')); await wait(900);
+    await open(); W.location.hash = 'tasks'; await wait(150); D.querySelector('[data-view=list]').click(); await wait(200); const t = D.getElementById('view-tasks').textContent; D.querySelector('[data-view=goals]').click(); await wait(200); const g = D.getElementById('view-tasks').textContent;
+    ok(/Mine/.test(t) && /New one/.test(t) && !/Taken over|Twice/.test(t) && /My direction/.test(g) && /Good/.test(g) && !/Taken/.test(g), 'a hostile backup adds, and never replaces', t.slice(0, 300) + g.slice(0, 300)); ok(!errors.length, 'without errors', errors.join());
+    W.brokenPage(); await wait(150); ok(/could not be shown: on purpose/.test(D.getElementById('view-journal').textContent), 'a page that fails says so'); W.location.hash = 'tasks'; await wait(150); ok(!D.getElementById('view-tasks').hidden, 'and the others still open');
+  } catch (e) { ok(false, 'exception: ' + e.stack); }
+  const final = out.join('\n') + '\n' + (bad ? 'SOME TESTS FAILED' : 'ALL PASSED') + '\n'; document.getElementById('out').textContent = final; fetch('/__report?name=damaged', { method: 'POST', body: final }).catch(() => {});
+})();
+</script>

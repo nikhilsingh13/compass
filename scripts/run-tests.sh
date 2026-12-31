@@ -20,6 +20,12 @@ tail -1 "$OUT/brief.txt" 2>/dev/null; grep -q "ALL PASSED" "$OUT/brief.txt" 2>/d
 echo "== the sky, light and dark (tests/sky.html)"
 bash scripts/browser-test.sh tests/sky.html 60 sky >/dev/null || fail=1
 tail -1 "$OUT/sky.txt" 2>/dev/null; grep -q "ALL PASSED" "$OUT/sky.txt" 2>/dev/null || fail=1
+echo "== the living scene (tests/scene.html)"
+bash scripts/browser-test.sh tests/scene.html 60 scene >/dev/null || fail=1
+tail -1 "$OUT/scene.txt" 2>/dev/null; grep -q "ALL PASSED" "$OUT/scene.txt" 2>/dev/null || fail=1
+echo "== damaged data (tests/damaged.html)"
+bash scripts/browser-test.sh tests/damaged.html 60 damaged >/dev/null || fail=1
+tail -1 "$OUT/damaged.txt" 2>/dev/null; grep -q "ALL PASSED" "$OUT/damaged.txt" 2>/dev/null || fail=1
 echo "== the page with a pretend helper (tests/helper.html)"
 bash scripts/browser-test.sh tests/helper.html 60 helper >/dev/null || fail=1
 tail -1 "$OUT/helper.txt" 2>/dev/null; grep -q "ALL PASSED" "$OUT/helper.txt" 2>/dev/null || fail=1

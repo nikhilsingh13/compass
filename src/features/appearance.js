@@ -35,7 +35,6 @@ export function initAppearance() {
   $('btn-theme').onclick = (e) => { e.stopPropagation(); showMenu($('look-menu').hidden); };
   document.addEventListener('click', (e) => { if (!e.target.closest('#look-menu')) showMenu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('look-menu').hidden) { showMenu(false); $('btn-theme').focus(); e.stopImmediatePropagation(); } });
-  $('btn-full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
   onWeatherChange(applyLook);
   onNavigate((page) => { document.body.dataset.page = page; applyLook(); });
   window.addEventListener('resize', applyLook);

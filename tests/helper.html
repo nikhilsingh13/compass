@@ -102,6 +102,19 @@ async function settings(name) { await go('settings'); [...D.querySelectorAll('.s
     ok(!/fifteen/.test(text('#one')) && !/mail/.test(text('#day-cards')) && /Order gifts/.test(text('#one')), 'without the helper: no advice, no mail, your order stays');
     await write('buy milk, call the bank'); ok(/Not sorted yet/.test(text('.jtree')), 'without the helper an entry waits to be sorted', text('.jtree')); await find('buy milk');
     ok(titles() === 'Buy milk|Call the bank', 'without the helper the text is split by simple rules', titles());
+    { // Measured sleep (23:30 to 04:30) in the calendar, first by itself, then in the place of a planned sleep from 02:00 to 08:00
+      const view = async (name) => { [...D.querySelectorAll('.fc-toolbar button')].find((b) => b.textContent === name).click(); await wait(400); }, bands = () => [...D.querySelectorAll('.fc-bg-event.band')].map((e) => e.textContent).join('|');
+      await go('calendar'); await view('Day'); ok(bands() === 'Sleep 23:30 to 04:30 (Garmin)', 'without a plan the measured sleep is there', bands());
+      await view('List'); [...D.querySelectorAll('.fc-list-event.plan')].find((e) => /\+ Add/.test(e.textContent)).querySelector('.fc-list-event-title').click(); await wait(200);
+      [...D.querySelectorAll('#plan button')].find((b) => /A block of time/.test(b.textContent)).click(); await wait(200);
+      const set = (box, v) => { box.value = v; box.dispatchEvent(new Event('change', { bubbles: true })); };
+      D.querySelector('#block input').value = 'Sleep'; set(D.getElementById('b-from'), '02:00'); set(D.getElementById('b-to'), '08:00'); D.querySelector('#block form').requestSubmit(); await wait(400);
+      const all = 'Sleep 23:30 to 04:30 (Garmin), planned 02:00 to 08:00';
+      await view('Day'); ok(bands() === all, 'the measured sleep takes the place of the plan', bands());
+      await view('Week'); ok(bands().split('|').every((t) => t === all) && bands(), 'also in the week', bands());
+      D.querySelector('.fc-bg-event.band.mine').click(); await wait(200);
+      ok(text('#block').includes(all) && D.getElementById('b-from').value === '02:00' && D.getElementById('b-to').value === '08:00', 'its form shows both, and changes the plan', text('#block')); D.getElementById('block').close();
+    }
     ok(/through sync/.test(await settings('Garmin')) && /Needs the helper/.test(await settings('Ghostfolio')), 'settings explain what is needed');
   } catch (e) { ok(false, 'exception: ' + e.stack); }
   const final = out.join('\n') + '\n' + (bad ? 'SOME TESTS FAILED' : 'ALL PASSED') + '\n';

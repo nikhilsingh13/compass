@@ -17,7 +17,7 @@ export function refresh() {
   const root = $('view-' + current), keepScroll = root.scrollTop;
   root.replaceChildren();
   root.classList.toggle('wide', !!page.wide);
-  page.render(root);
+  try { page.render(root); } catch (e) { reportError(e); const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'This page could not be shown: ' + e.message; root.append(p); }      // the other pages still open
   root.scrollTop = keepScroll;
   if (pendingFocus) {
     const key = pendingFocus; pendingFocus = null;

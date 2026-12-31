@@ -27,6 +27,7 @@ import { initTimer, refreshTimer } from './features/focus/timer.js';
 import { initHelper } from './connectors/helper.js';
 import { initLocalCopy } from './features/local-copy.js';
 import { initPlace } from './connectors/place.js';
+import { initSideways } from './features/scene/sideways.js';
 import { initMusic } from './features/focus/music.js';
 
 import * as now from './pages/now.js';
@@ -46,25 +47,29 @@ window.addEventListener('compass-save-error', (e) => showBanner('Could not save:
 setData(boot);
 
 // 2. Redraw everything whenever the data changes.
+// Each step runs by itself: when one trips over damaged data, the others still work, and above all sync, Settings and the backup.
+let warned = false;
+function safely(...steps) {
+  for (const step of steps) {
+    try { step(); } catch (e) {
+      reportError(e);
+      if (!warned) { warned = true; showBanner('A part of Compass could not start: ' + e.message + '. The rest works. Settings has a backup of your data.'); }
+    }
+  }
+}
 function render() {
-  const reopenPopover = suspendPopover();
-  refreshTimer();
-  refreshPage();
-  refreshCalendar();
-  reopenPopover();
+  let reopenPopover = () => {};
+  safely(() => { reopenPopover = suspendPopover(); }, refreshTimer, refreshPage, refreshCalendar, () => reopenPopover());
 }
 onChange(render);
 window.addEventListener('compass-synced', (e) => { setData(e.detail); notify(); });   // another device's changes arrived
 
 // 3. Switch the pieces on. (The order of the two Escape-key handlers matters: day-popover first, then nav-menu.)
 registerPages({ calendar: {}, today: now, daily, tasks, journal, settings });
-initSidebars(); initAppearance(); initQuickAdd(); initEditDialog(); initConditions();
-initTimer(); initMusic(); now.initNow();
-initDayPopover(); initCalendar(); initAppointments(); initNavMenu(); initSyncChip(); settings.initSettings();
+safely(initSidebars, initAppearance, initQuickAdd, initEditDialog, initConditions, initTimer, initMusic, now.initNow,
+  initDayPopover, initCalendar, initAppointments, initNavMenu, initSyncChip, settings.initSettings);
 render();
-startRouter();
-initLocalCopy(); initSync();
-initPlace(); initHelper();
+safely(startRouter, initLocalCopy, initSync, initPlace, initHelper, initSideways);
 
 
 

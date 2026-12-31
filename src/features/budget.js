@@ -10,7 +10,7 @@ import { busyTimes } from './calendar/layers.js';
 import { onAppointments } from './calendar/appointments.js';
 import { showPanel, hidePop } from './calendar/day-popover.js';
 
-const count = (date) => dayBudget(activeTasks(), busyTimes(date), date);
+const count = (date) => dayBudget(activeTasks(), busyTimes(date), date, new Date(), busyTimes(date, true));
 export function budgetTile() {
   const b = count(todayStr()), t = button('', () => showBudget(t, todayStr()), 'tile free'), n = b.tasks.length;
   t.append(el('span', 'k', 'Free today'), el('div', 'wbig', lasts(Math.max(0, b.free))), el('div', 'src', b.free < 0 ? `${lasts(-b.free)} more planned than fits` : n ? `after your ${n === 1 ? 'task' : `${n} tasks`} and what is in the calendar` : 'after what is in the calendar'));

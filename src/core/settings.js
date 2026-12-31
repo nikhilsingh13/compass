@@ -3,7 +3,7 @@ import { readJSON, writeJSON } from './storage.js';
 
 const KEY = 'compass.settings';
 const DEFAULTS = {
-  now: { ai: true, mail: true, weather: true, daylight: true, sleep: true, verse: true, hindi: false },
+  now: { ai: true, mail: true, weather: true, daylight: true, sleep: true, verse: true, hindi: false, scene: true },
   manual: { quality: true, mood: true },
   weather: { enabled: false, lat: null, lon: null, place: '', auto: false, units: 'C' },
 };

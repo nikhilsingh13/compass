@@ -14,6 +14,9 @@ def configured():
 
 
 def parse(flags, raw):
+    # Reading an address takes ever longer with its length, so one hostile mail could keep the helper busy: long lines are cut first
+    lines = re.sub(rb'\r?\n[ \t]+', b' ', raw).splitlines()
+    raw = b'\r\n'.join(x[:1000 if re.match(rb'(from|to|date)\s*:', x, re.I) else 8000] for x in lines) + b'\r\n\r\n'
     m = email.message_from_bytes(raw, policy=email.policy.default)
 
     def head(name):

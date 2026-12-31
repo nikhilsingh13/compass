@@ -38,6 +38,7 @@ function where() {
   const focused = (f.focusing || f.paused) && all.find((t) => t.id === f.task);
   return { today, due, all, f, focused, t: all.find((t) => t.id === looking) || focused || all[0] };
 }
+export const taskNow = () => where().t || null;
 function step(n) {
   const { all, t } = where();
   if (all.length < 2) return;

@@ -98,7 +98,7 @@ export function initCalendar() {
       if (!info.allDay) return openBlock(ymd(info.date), clock(info.date));                    // an empty hour: what goes here?
       showPop(info.dayEl, info.dateStr, true);
     },
-    eventClick: (info) => { const id = info.event.id; if (id.startsWith(OWN)) { openBlock(id.slice(4, 14), null, id.slice(15), info.event.display === 'background' ? spotOf(info.jsEvent) : null); return; } if (info.event.extendedProps.outside) return; if (id.startsWith(SPORT)) { const w = state.workouts.find((x) => SPORT + x.id === id); if (w) showWorkout(info.el, w, bookedFor(w)); return; } if (id.startsWith(MORE)) more(id.slice(MORE.length), info.el); else if (id.startsWith(PLAN)) openPlan(id.slice(PLAN.length)); else openEdit(id); },
+    eventClick: (info) => { const id = info.event.id; if (id.startsWith(OWN)) { openBlock(id.slice(4, 14), null, id.slice(15), info.event.display === 'background' ? spotOf(info.jsEvent) : null, info.event.extendedProps.slept); return; } if (info.event.extendedProps.outside) return; if (id.startsWith(SPORT)) { const w = state.workouts.find((x) => SPORT + x.id === id); if (w) showWorkout(info.el, w, bookedFor(w)); return; } if (id.startsWith(MORE)) more(id.slice(MORE.length), info.el); else if (id.startsWith(PLAN)) openPlan(id.slice(PLAN.length)); else openEdit(id); },
     eventDrop: moved, eventResize: moved,
   });
   shown = few(); calendar.render(); slide();

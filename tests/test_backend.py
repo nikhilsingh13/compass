@@ -18,6 +18,11 @@ def message(n, sender='Ann <ann@example.org>', to='me@example.org', subject='Hel
 
 
 class Sources(unittest.TestCase):
+    def test_long_mail_header(self):
+        start = time.monotonic()
+        m = mail.parse('', b'From: ' + b'"' * 40000 + b'\r\n ' + b'"' * 40000 + b' <a@b.example>\r\nSubject: Hello\r\n there\r\nTo: Ann <ann@c.example>\r\n\r\n')
+        self.assertLess(time.monotonic() - start, 2); self.assertEqual((m['subject'], m['to_addr']), ('Hello there', 'ann@c.example'))
+
     def test_garmin_numbers(self):
         nights = [{'calendarDate': 'd', 'sleepTimeSeconds': 16200, 'sleepScores': {'overall': {'value': 41}}}, {'calendarDate': 'e', 'sleepTimeSeconds': None, 'sleepScores': None}]
         self.assertEqual([(r['date'], r['value']) for r in garmin.sleep_rows(nights)], [('d', 4.5), ('d', 41)])
@@ -310,7 +315,7 @@ class Server(unittest.TestCase):
         return r.status, data
 
     def test_private_files_are_not_served(self):
-        for p in ('/private/', '/private/forbidden-words.txt', '/%70rivate/forbidden-words.txt', '/css/../private/forbidden-words.txt', '//private/forbidden-words.txt', '/.git/config', '/data/x'):
+        for p in ('/README.md', '/CHANGELOG.md', '/scripts/serve.py', '/backend/api.py', '/backup.zip', '/private/', '/private/forbidden-words.txt', '/%70rivate/forbidden-words.txt', '/css/../private/forbidden-words.txt', '//private/forbidden-words.txt', '/.git/config', '/data/x'):
             for m in ('GET', 'HEAD'):
                 self.assertEqual(self.get(p, m)[0], 404, (m, p))
         self.assertEqual(self.get('/index.html')[0], 200)

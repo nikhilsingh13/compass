@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8"><title>Compass scene tests</title>
+<body style="font:14px monospace;background:#111;color:#ddd;padding:1rem"><pre id="out">running…</pre><canvas id="cv" style="width:446px;height:206px"></canvas>
+<iframe id="app" style="width:400px;height:860px;border:0"></iframe>
+<script type="module">
+import { landOf, skyOf, partOfDay } from '../src/core/surroundings.js';
+import * as world from '../src/features/scene/world.js';
+import { visit, visitors, setMeet, leaveAll } from '../src/features/scene/animals.js';
+const out = []; let bad = 0;
+const is = (got, want, name) => { const good = got === want; out.push((good ? 'PASS ' : 'FAIL ') + name + (good ? '' : ` (got ${got}, want ${want})`)); if (!good) bad++; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), frame = document.getElementById('app');
+try {
+  const land = (...a) => { const l = landOf(...a); return l.land + (l.meet.cow ? ' cow' : '') + (l.meet.deer ? ' deer' : '') + (l.aurora ? ' lights' : ''); };
+  is([land(60, 10), land(47, 5), land(null, null), land(20, 78), land(20, 78, true), land(30, 79, false, 2000), land(0, 0), land(38, -100), land(-38, 145)].join(', '), 'north deer lights, north deer, north deer, warm cow, north cow, north cow, warm, mild deer, mild', 'the land and the animals fit the region; snow and hills bring conifers');
+  is([undefined, 0, 1, 2, 3, 45, 48, 51, 65, 71, 77, 80, 85, 95].map(skyOf).join(), 'clear,clear,clear,cloud,cloud,fog,fog,rain,rain,snow,snow,rain,snow,rain', 'weather codes');
+  is([300, 420, 460, 600, 1100, 1140, 1190, 1400].map((n) => partOfDay(n, 420, 1140)).join(), 'night,dawn,dawn,day,dusk,dusk,night,night', 'the light of the day'); is([600, 620, 640].map((n) => partOfDay(n, 600, 640)).join(), 'dawn,dawn,dusk', 'a very short day');
+  // Every land, light and weather is drawn without an error, with each animal in it
+  world.show(document.getElementById('cv')); let n = 0;
+  for (const l of ['north', 'mild', 'warm']) for (const time of ['dawn', 'day', 'dusk', 'night']) for (const wx of ['clear', 'cloud', 'rain', 'snow', 'fog']) {
+    world.change({ land: l, time, wx, cold: wx === 'snow', aurora: l === 'north', orb: n % 5 ? { x: 600, y: 100, lit: 'M0 -17A17 17 0 0 1 0 17Z' } : null }, { deer: 1 });
+    for (const k of ['deer', 'cow', 'dog', 'cat', 'fox', 'hare']) visit(k, 300 + Math.random() * 300);
+    for (let i = 0; i < 4; i++) world.frame(0.05, n + i / 20); n++; leaveAll();
+  }
+  is(n, 60, 'all 60 scenes are drawn');
+  setMeet({ cow: 5, dog: 4 }); const seen = []; for (let i = 0; i < 40; i++) { visit(); seen.push(visitors().at(-1).k); leaveAll(); }
+  is(seen.some((k, i) => k === seen[i - 1]), false, 'never the same visitor twice in a row'); setMeet({}); visit(); is(visitors().length, 0, 'nobody to meet, nobody comes');
+  world.hide();
+  // In Compass itself: turn the phone
+  const day = new Date(); localStorage.setItem('compass.v1', JSON.stringify([{ id: 'a', title: 'Sweep <b>the</b> stairs', due: `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`, done: false, created: day.toISOString() }]));
+  await new Promise((r) => { frame.onload = r; frame.src = '../index.html#today'; });
+  const w = frame.contentWindow, D = frame.contentDocument, box = () => D.querySelector('.sideways'), told = [], real = w.matchMedia.bind(w);
+  for (let i = 0; i < 80 && !D.getElementById('one'); i++) await wait(100);
+  w.matchMedia = (q) => (/coarse/.test(q) ? { matches: true } : real(q)); w.addEventListener('compass-sideways', (e) => told.push(`${e.detail.on}/${e.detail.awake}`));
+  const turn = async (wide) => { frame.style.width = wide ? '892px' : '400px'; frame.style.height = wide ? '412px' : '860px'; await wait(250); }, press = async (label) => { box().querySelector(`[title="${label}"]`).click(); await wait(100); };
+  is(!!box(), false, 'upright: Compass as always'); await turn(true);
+  is(!!box() && box().querySelector('.what').textContent, 'Sweep <b>the</b> stairs', 'sideways: the scene with the task, as plain text'); is(/^\d\d:\d\d$/.test(box().querySelector('.how').textContent), true, 'without a timer and weather: the clock');
+  await press('Begin'); is(w.document.getElementById('pomo-start').textContent, 'Start', 'the first tap only shows the buttons');
+  await press('Begin'); is(/min left/.test(box().querySelector('.how').textContent) && told.at(-1), 'true/true', 'the timer runs and the screen stays on'); await press('Pause'); is(/^Paused/.test(box().querySelector('.how').textContent) && told.at(-1), 'true/false', 'paused: the screen may go off');
+  await press('Sound'); is(/♪ rain/.test(box().querySelector('.how').textContent), true, 'sound on'); await press('Sound'); is(/♪/.test(box().querySelector('.how').textContent), false, 'sound off');
+  await press('Done'); is(box().querySelector('.what').textContent, 'Nothing planned', 'done: the next task, or nothing');
+  await turn(false); is(!!box() + ' ' + told.at(-1), 'false false/false', 'upright again: gone, and the phone is told'); await turn(true); is(!!box(), true, 'it comes again');
+  const back = new w.CustomEvent('compass-back', { cancelable: true }); w.dispatchEvent(back); is(back.defaultPrevented + ' ' + !!box(), 'true false', 'Back leaves it'); await turn(false); await turn(true); is(!!box(), true, 'until the next turn');
+  w.location.hash = 'calendar'; await wait(250); is(!!box(), false, 'only on Today'); w.location.hash = 'today'; await wait(250); is(!!box(), true, 'and back');
+  // The full screen button: upright, from any page, and out again
+  await turn(false); w.location.hash = 'tasks'; await wait(250); const full = async () => { D.getElementById('btn-full').click(); await wait(250); };
+  await full(); is(!!box(), true, 'the button opens it upright, from any page'); box().click(); is(box().querySelectorAll('.acts button:not([hidden])').length >= 3, true, 'a tap brings the buttons');
+  await turn(true); await turn(false); is(!!box(), true, 'turning the phone does not close what the button opened');
+  box().click(); await press('Back to Compass'); is(!!box() + ' ' + w.location.hash + ' ' + told.at(-1), 'false #tasks false/false', 'Back to Compass: the page you came from');
+  await full(); D.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' })); is(!!box(), false, 'Escape leaves it');
+} catch (e) { is(e.stack, '', 'exception'); }
+const final = out.join('\n') + '\n' + (bad ? 'SOME TESTS FAILED' : 'ALL PASSED') + '\n';
+document.getElementById('out').textContent = final; fetch('/__report?name=scene', { method: 'POST', body: final }).catch(() => {});
+</script>

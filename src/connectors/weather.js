@@ -52,7 +52,7 @@ export async function fetchWeather(force) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     const got = { at: Date.now(), key: wxKey(), temp: j.current.temperature_2m, code: j.current.weather_code,
-      hi: j.daily.temperature_2m_max[0], lo: j.daily.temperature_2m_min[0], sunrise: j.daily.sunrise[0], sunset: j.daily.sunset[0] };
+      hi: j.daily.temperature_2m_max[0], lo: j.daily.temperature_2m_min[0], sunrise: j.daily.sunrise[0], sunset: j.daily.sunset[0], height: Number.isFinite(j.elevation) ? j.elevation : 0 };
     if (!whole(got)) throw new Error('unexpected answer');
     wx = got; writeJSON(KEY, wx);
   } catch (e) { err = e.message || 'failed'; errAt = Date.now(); }

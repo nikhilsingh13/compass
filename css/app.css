@@ -261,7 +261,6 @@ button.quiet { border: 0; background: none; color: var(--muted); padding-left: 0
   #view-today { order: -1; flex: none; overflow: visible; min-height: calc(100dvh - 210px - var(--phone-top, 0px) - var(--phone-bottom, env(safe-area-inset-bottom))); padding: 8px 20px 12px; gap: 16px; }
   .bar-side, #bar-right, .bar-side .full, #bar-right .full { width: 100%; } .bar-side, #bar-right { padding: 0 20px; overflow: visible; }
   #stars { transform: scaleY(.6); }
-  #btn-full { display: none !important; }
   /* Focus and Your day: one row each. The whole row can be pressed; closed, it still shows the time or the numbers */
   .bar-side { position: relative; border-top: 1px solid var(--line); } .bar-side:not(.shut) { padding-bottom: 14px; }
   .bhead { min-height: 47px; justify-content: flex-start; gap: 2px; } .bhead span { order: -1; } .bhead .flat { width: 32px; } .bhead .flat::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 47px; }
@@ -387,7 +386,7 @@ details.card summary { cursor: pointer; font-weight: 500; margin-bottom: 8px; }
 .fc .fc-event.outside:not(.fc-list-event) { background: var(--panel); border: 1px dashed var(--muted); } .fc .fc-event.outside .fc-event-main, .fc .fc-daygrid-event.outside { color: var(--text); } .fc .outside .fc-list-event-dot { box-sizing: border-box; width: 10px; height: 10px; border: 1.5px solid var(--muted) !important; } .fc .outside { cursor: default; } #pop p.outside { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 /* The calendar has the page to itself, on the website and on the phone. Held sideways, a phone has little height: everything a bit lower */
 body[data-page="calendar"] .bar-side { display: none; }
-@media (max-height: 500px) and (min-width: 801px) { .top { padding-block: 2px; } .cal { padding: 4px 16px 8px; } #calendar { min-height: 0; } .fc .fc-toolbar.fc-header-toolbar { margin-bottom: 6px; } .fc .fc-toolbar-title { font-size: 16px; font-weight: 500; } .fc .fc-toolbar .fc-button { min-height: 36px; padding: 0 12px; } #btn-full { display: none !important; } }
+@media (max-height: 500px) and (min-width: 801px) { .top { padding-block: 2px; } .cal { padding: 4px 16px 8px; } #calendar { min-height: 0; } .fc .fc-toolbar.fc-header-toolbar { margin-bottom: 6px; } .fc .fc-toolbar-title { font-size: 16px; font-weight: 500; } .fc .fc-toolbar .fc-button { min-height: 36px; padding: 0 12px; } }
 /* Four views do not fit beside the date on a phone held upright: they get their own row */
 @media (max-width: 800px) { .fc .fc-toolbar.fc-header-toolbar { flex-wrap: wrap; } .fc .fc-toolbar-chunk:nth-child(2) { flex: 1; justify-content: flex-end; padding-right: 4px; } .fc .fc-toolbar-chunk:nth-child(3), .fc .fc-toolbar-chunk:nth-child(3) .fc-button-group { width: 100%; } .fc .fc-toolbar-chunk:nth-child(3) .fc-button { flex: 1; } }
 
@@ -410,7 +409,7 @@ body[data-page="calendar"] .bar-side { display: none; }
 .fc .fc-event.sport { cursor: pointer; } #pop .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 8px 0; } #pop .facts dt { color: var(--muted); } #pop .facts dd { margin: 0; }
 
 /* Work, sleep and other long appointments: a soft band behind the hours */
-.fc .fc-bg-event.band { background: color-mix(in srgb, var(--muted) 16%, transparent); opacity: 1; border-radius: 8px; } .fc .fc-timegrid-bg-harness:has(.band) { margin: 0 2px; }
+.fc .fc-bg-event.band { background: color-mix(in srgb, var(--muted) 16%, transparent); opacity: 1; border-radius: 8px; overflow: hidden; } .fc .fc-timegrid-bg-harness:has(.band) { margin: 0 2px; }
 .fc .fc-bg-event.band .fc-event-title { margin: 4px 8px; font-size: 12px; font-style: normal; color: var(--text); opacity: .8; }
 #pop label { min-height: 40px; overflow-wrap: anywhere; line-height: 1.25; }
 
@@ -443,3 +442,16 @@ body[data-page="calendar"] .bar-side { display: none; }
 #pop .sum { grid-template-columns: 1fr auto; } #pop .sum dd { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } #pop .sum .end { color: var(--text); font-weight: 600; border-top: 1px solid var(--line); padding-top: 6px; margin: 0 -14px 0 0; } #pop .sum dd.end { margin: 0; }
 /* A finished task stays readable on its darker block */
 .fc .fc-event.done, .fc .fc-event.done .fc-event-main { color: var(--text); }
+
+/* The living scene: full screen, or the phone held sideways on Today */
+.sideways { position: fixed; inset: 0; z-index: 60; background: #0b1119; color: #f3f6f7; overflow: hidden; } .is-sideways { overflow: hidden; }
+.sideways canvas { display: block; width: 100%; height: 100%; }
+.sideways .corner { position: absolute; left: max(40px, calc(var(--phone-left, 0px) + 14px)); bottom: 24px; max-width: 46%; text-shadow: 0 1px 8px #000a; }
+.sideways:not(.touched) { cursor: none; } .sideways:focus-within { cursor: auto; }
+.sideways p { margin: 0; line-height: 1.4; } .sideways .what { font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sideways .how { font-size: 15px; opacity: .88; }
+.sideways .acts { display: flex; gap: 12px; height: 0; opacity: 0; transition: height .35s, opacity .35s, margin .35s; } .sideways.touched .acts { height: 48px; opacity: 1; margin-top: 12px; }
+.sideways .acts button { width: 48px; height: 48px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; color: inherit; background: #0b111966; border: 1px solid #dce8ec40; } .sideways .acts button[hidden] { display: none; } .sideways .acts button[aria-pressed=true] { background: #f3f6f7; color: #12171d; }
+@media (prefers-reduced-motion: reduce) { .sideways .acts { transition: none; } }
+/* Phone: four small icons beside the name, still easy to press */
+@media (max-width: 800px) { .tools { gap: 0; } .tools > button:not(.chip) { min-width: 38px; } .tools > button:not(.chip) .i { width: 18px; height: 18px; } .tools .chip { min-height: 32px; margin-right: 4px; } .top { gap: 8px; } }
+@media (orientation: portrait) { .sideways .corner { max-width: calc(100% - 64px); left: 32px; bottom: auto; top: 76px; } } @media (min-width: 1100px) { .sideways .corner { left: 56px; bottom: 44px; } .sideways .what { font-size: 24px; } .sideways .how { font-size: 18px; } }

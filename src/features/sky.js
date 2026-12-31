@@ -25,7 +25,7 @@ export function sunTimes() {
 }
 
 // The lit part of the moon tonight, as a path. Counted from a known new moon.
-function moonPath(r) {
+export function moonPath(r) {
   const phase = ((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588) % 1, x = r * Math.cos(2 * Math.PI * phase), growing = phase < 0.5;
   return `M0 ${-r}A${r} ${r} 0 0 ${growing ? 1 : 0} 0 ${r}A${Math.abs(x)} ${r} 0 0 ${(x > 0) === growing ? 0 : 1} 0 ${-r}Z`;
 }

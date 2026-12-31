@@ -129,13 +129,14 @@ function putMetrics(rows) {
 // ---- sync support: every row, including tombstones, so another device can merge ----
 // Columns that came later. A device with an older version does not send them, and drops them from what it receives.
 const LATE = { tasks: ['at', 'minutes', 'remind', 'archived', 'anchor'], goals: ['archived'], directions: ['archived'] };
-const LATEST = 4e12;                               // the year 2096: a later date is a damaged row
+// A row from more than a year ahead is damaged: taking it would block your own edits of it. The margin is wide and never below 2026, so a device whose clock is behind drops nothing good.
+const latest = () => Math.max(Date.now(), 1798675200000) + 366 * 864e5;
 const SYNC_TABLES = ['directions', 'goals', 'tasks', 'days', 'journal', 'sessions', 'metrics', 'workouts', 'outside', 'blocks'];
 function dump() { return Object.fromEntries(SYNC_TABLES.map((t) => [t, rows(`SELECT * FROM ${t}`)])); }
 // Newer row wins (by updated_at). Column and table names come from our own schema, never from the incoming data.
 function merge(remote) {
   if (!remote || typeof remote !== 'object') throw new Error('bad sync data');
-  let changed = 0;
+  let changed = 0; const limit = latest();
   db.exec('BEGIN');
   try {
     for (const t of SYNC_TABLES) {
@@ -150,7 +151,7 @@ function merge(remote) {
       const dflt = (c) => { const d = c.dflt_value; return d === null ? null : /^'.*'$/.test(d) ? d.slice(1, -1) : Number(d); };
       try {
         for (const r of theirs) {
-          if (!r || typeof r !== 'object' || !Number.isSafeInteger(r.updated_at) || r.updated_at > LATEST) continue;
+          if (!r || typeof r !== 'object' || !Number.isSafeInteger(r.updated_at) || r.updated_at > limit) continue;
           const key = pks.map((k) => r[k]);
           if (key.some((k) => k === undefined || k === null)) continue;
           sel.bind(key);
